@@ -30,7 +30,11 @@ export async function ensureIndexes(): Promise<void> {
             { unique: true, partialFilterExpression: { isDeleted: false } }
           )
           .catch(async (err) => {
-            if (err && typeof err === "object" && "code" in err && err.code === 85) {
+            const code =
+              err && typeof err === "object" && "code" in err
+                ? Number(err.code)
+                : 0;
+            if (code === 85 || code === 86) {
               await db
                 .collection("cars")
                 .dropIndex("registrationNumber_1")
@@ -39,10 +43,13 @@ export async function ensureIndexes(): Promise<void> {
                 .collection("cars")
                 .createIndex(
                   { registrationNumber: 1 },
-                  { unique: true, partialFilterExpression: { isDeleted: false } }
+                  {
+                    unique: true,
+                    partialFilterExpression: { isDeleted: false },
+                  }
                 );
             }
-            throw err;
+            console.warn("Non-fatal cars registrationNumber index warning:", err);
           }),
         db.collection("cars").createIndex({ brand: 1 }),
         db.collection("cars").createIndex({ category: 1 }),
