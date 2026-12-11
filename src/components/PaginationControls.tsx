@@ -7,6 +7,7 @@ interface PaginationControlsProps {
   pagination: PaginationMeta;
   onPageChange: (page: number) => void;
   onLimitChange?: (limit: number) => void;
+  limitOptions?: number[];
   loading?: boolean;
   itemLabel?: string;
 }
@@ -32,6 +33,7 @@ export function PaginationControls({
   pagination,
   onPageChange,
   onLimitChange,
+  limitOptions = [10, 12, 20, 50],
   loading = false,
   itemLabel = "records",
 }: PaginationControlsProps) {
@@ -62,7 +64,7 @@ export function PaginationControls({
               onChange={(e) => onLimitChange(Number(e.target.value))}
               className="rounded border border-zinc-800 bg-[#050505] px-2 py-1 text-xs text-white outline-none focus:border-[#39FF14]"
             >
-              {[10, 12, 20, 50].map((opt) => (
+              {[...new Set(limitOptions)].map((opt) => (
                 <option key={opt} value={opt}>
                   {opt}
                 </option>

@@ -1,20 +1,20 @@
 "use client";
 
-import React, { Suspense, useCallback, useEffect, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Car, Loader2, Search, SlidersHorizontal } from "lucide-react";
 import { CarCard } from "@/components/CarCard";
 import { Footer } from "@/components/Footer";
-import { LazyLoadMore } from "@/components/LazyLoadMore";
 import { Navbar } from "@/components/Navbar";
+import { PaginationControls } from "@/components/PaginationControls";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import type { PaginationMeta } from "@/lib/pagination";
 import type { PublicCar } from "@/types/models";
 
-const PAGE_LIMIT = 9;
+const DEFAULT_LIMIT = 9;
 const INITIAL_PAGINATION: PaginationMeta = {
   page: 1,
-  limit: PAGE_LIMIT,
+  limit: DEFAULT_LIMIT,
   total: 0,
   totalPages: 1,
   hasMore: false,
@@ -39,6 +39,7 @@ function CarsCatalogContent() {
   );
   const [sort, setSort] = useState("newest");
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(DEFAULT_LIMIT);
 
   const debouncedQ = useDebouncedValue(q, 280);
 
@@ -46,7 +47,6 @@ function CarsCatalogContent() {
   const [pagination, setPagination] =
     useState<PaginationMeta>(INITIAL_PAGINATION);
   const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -65,7 +65,7 @@ function CarsCatalogContent() {
     }
     params.set("sort", sort);
     params.set("page", String(page));
-    params.set("limit", String(PAGE_LIMIT));
+    params.set("limit", String(limit));
 
     fetch(`/api/cars?${params.toString()}`)
       .then((res) => res.json())
@@ -73,15 +73,10 @@ function CarsCatalogContent() {
         if (!active) return;
         if (data.error) {
           setError(data.error);
-          if (page === 1) setCars([]);
+          setCars([]);
         } else {
           setError(null);
-          const incoming: PublicCar[] = data.cars || [];
-          setCars((prev) => {
-            if (page === 1) return incoming;
-            const seen = new Set(prev.map((c) => c._id));
-            return [...prev, ...incoming.filter((c) => !seen.has(c._id))];
-          });
+          setCars(data.cars || []);
           if (data.pagination) {
             setPagination(data.pagination);
           }
@@ -93,7 +88,6 @@ function CarsCatalogContent() {
       .finally(() => {
         if (active) {
           setLoading(false);
-          setLoadingMore(false);
         }
       });
 
@@ -112,13 +106,16 @@ function CarsCatalogContent() {
     returnDate,
     sort,
     page,
+    limit,
   ]);
 
-  const handleLoadMore = useCallback(() => {
-    if (!pagination.hasMore || loading || loadingMore) return;
-    setLoadingMore(true);
-    setPage((prev) => prev + 1);
-  }, [pagination.hasMore, loading, loadingMore]);
+  const handlePageChange = (nextPage: number) => {
+    setLoading(true);
+    setPage(nextPage);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
 
   const resetFilters = () => {
     setQ("");
@@ -393,22 +390,19 @@ function CarsCatalogContent() {
                 {cars.map((car) => (
                   <CarCard key={car._id} car={car} />
                 ))}
-                {loadingMore &&
-                  [0, 1, 2].map((skeleton) => (
-                    <div
-                      key={`more-${skeleton}`}
-                      className="h-[360px] animate-pulse rounded-lg border border-zinc-800 bg-[#111111]"
-                    />
-                  ))}
               </div>
 
-              <LazyLoadMore
-                hasMore={pagination.hasMore}
-                loadingMore={loadingMore}
-                loadedCount={cars.length}
-                totalCount={pagination.total}
+              <PaginationControls
+                pagination={pagination}
+                loading={loading}
                 itemLabel="vehicles"
-                onLoadMore={handleLoadMore}
+                limitOptions={[9, 12, 18, 36]}
+                onPageChange={handlePageChange}
+                onLimitChange={(nextLimit) => {
+                  setLoading(true);
+                  setPage(1);
+                  setLimit(nextLimit);
+                }}
               />
             </>
           )}
