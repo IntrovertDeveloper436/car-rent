@@ -41,12 +41,15 @@ export async function GET(request: NextRequest) {
   }
 
   if (fuelType && fuelType !== "ALL") {
-    filter["specifications.fuelType"] = new RegExp(`^${fuelType}$`, "i");
+    filter["specifications.fuelType"] = new RegExp(
+      `^${escapeRegex(fuelType)}$`,
+      "i"
+    );
   }
 
   if (transmission && transmission !== "ALL") {
     filter["specifications.transmission"] = new RegExp(
-      `^${transmission}$`,
+      `^${escapeRegex(transmission)}$`,
       "i"
     );
   }
