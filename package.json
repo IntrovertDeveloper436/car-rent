@@ -6,9 +6,17 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "seed:admin": "node scripts/seed-admin.mjs"
   },
   "dependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "bcryptjs": "^3.0.3",
+    "firebase": "^13.5.0",
+    "firebase-admin": "^14.6.0",
+    "imagekit": "^6.0.0",
+    "lucide-react": "^1.90.0",
+    "mongodb": "^7.10.0",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"

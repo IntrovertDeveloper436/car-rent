@@ -1,36 +1,36 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Turboselfdrive — Car Rental Management System
 
-## Getting Started
+Full-stack Next.js (App Router, TypeScript, Tailwind CSS v4) Car Rental Management System powered by **MongoDB**, **Firebase Authentication + Firebase Admin SDK**, and **ImageKit**.
 
-First, run the development server:
+## Setup
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+1. Install dependencies:
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+   ```bash
+   npm install
+   ```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+2. Configure `.env.local` (see `.env.example`):
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+   - `NEXT_PUBLIC_FIREBASE_*`: Firebase Web App config (enable **Email/Password** and **Google** providers in Firebase Console).
+   - `FIREBASE_ADMIN_*`: Firebase Service Account credentials for server-side ID token verification.
+   - `NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY`, `NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT`, `IMAGEKIT_PRIVATE_KEY`: ImageKit API credentials.
+   - `MONGODB_URI`, `MONGODB_DB_NAME`: MongoDB connection string and database name.
+   - `ADMIN_BOOTSTRAP_EMAILS` *(optional)*: Comma-separated email addresses automatically granted `ADMIN` role on auth sync.
 
-## Learn More
+3. Promote an existing registered user to Admin via CLI (alternative to `ADMIN_BOOTSTRAP_EMAILS`):
 
-To learn more about Next.js, take a look at the following resources:
+   ```bash
+   npm run seed:admin -- admin@example.com
+   ```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+4. Start the development server:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+   ```bash
+   npm run dev
+   ```
 
-## Deploy on Vercel
+## Key Routes
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **Customer Portal:** `/`, `/cars`, `/cars/[carId]`, `/booking/[carId]`, `/login`, `/register`, `/dashboard`, `/dashboard/bookings`, `/dashboard/bookings/[bookingId]`, `/dashboard/profile`, `/dashboard/notifications`
+- **Admin Dashboard:** `/admin/login`, `/admin/dashboard`, `/admin/cars`, `/admin/cars/add`, `/admin/cars/edit/[carId]`, `/admin/bookings`, `/admin/bookings/[bookingId]`, `/admin/rentals`, `/admin/rentals/[bookingId]`, `/admin/customers`, `/admin/customers/[customerId]`, `/admin/notifications`
