@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { BrandLogo } from "@/components/BrandLogo";
+import { InstagramIcon } from "@/components/InstagramIcon";
+import { TURBO_INSTAGRAM_URL } from "@/lib/brand-constants";
 
 export function Footer() {
   return (
@@ -20,6 +22,17 @@ export function Footer() {
               </a>{" "}
               · Balasore, Odisha, India.
             </p>
+            <div className="pt-1">
+              <a
+                href={TURBO_INSTAGRAM_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-md border border-[#39FF14]/40 bg-[#111111] px-3.5 py-2 text-xs font-bold uppercase tracking-wider text-[#39FF14] transition hover:bg-[#39FF14] hover:text-black"
+              >
+                <InstagramIcon className="h-4 w-4" />
+                Follow @turbodrivebls
+              </a>
+            </div>
           </div>
 
           <div className="md:col-span-4">

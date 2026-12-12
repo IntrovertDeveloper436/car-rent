@@ -15,6 +15,8 @@ import {
   X,
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
+import { InstagramIcon } from "@/components/InstagramIcon";
+import { TURBO_INSTAGRAM_URL } from "@/lib/brand-constants";
 import { useAuth } from "@/context/AuthContext";
 
 const CENTER_LINKS = [
@@ -74,6 +76,16 @@ export function Navbar() {
 
         {/* Right: Auth & Book a Car */}
         <div className="flex items-center gap-2">
+          <a
+            href={TURBO_INSTAGRAM_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Follow Turboselfdrive on Instagram"
+            title="Follow @turbodrivebls on Instagram"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-zinc-800 bg-[#111111] text-zinc-300 transition hover:border-[#39FF14]/60 hover:text-[#39FF14]"
+          >
+            <InstagramIcon className="h-4 w-4" />
+          </a>
           {isLoggedIn ? (
             <>
               <Link
@@ -177,6 +189,16 @@ export function Navbar() {
               {item.label}
             </Link>
           ))}
+          <a
+            href={TURBO_INSTAGRAM_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setMobileOpen(false)}
+            className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-xs font-semibold uppercase tracking-widest text-[#39FF14] transition hover:bg-[#111111]"
+          >
+            <InstagramIcon className="h-3.5 w-3.5" />
+            Instagram @turbodrivebls
+          </a>
           {isLoggedIn ? (
             <div className="mt-2 flex flex-col gap-2 border-t border-zinc-800 pt-3">
               <Link
