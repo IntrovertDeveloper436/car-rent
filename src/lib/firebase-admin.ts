@@ -1,5 +1,5 @@
-import { App, cert, getApps, initializeApp } from "firebase-admin/app";
-import { Auth, DecodedIdToken, getAuth } from "firebase-admin/auth";
+import type { App } from "firebase-admin/app";
+import type { Auth, DecodedIdToken } from "firebase-admin/auth";
 
 function getAdminCredentials() {
   const projectId =
@@ -23,13 +23,18 @@ export function isFirebaseAdminConfigured(): boolean {
 
 let adminApp: App | null = null;
 
-export function getFirebaseAdminAuth(): Auth {
+export async function getFirebaseAdminAuth(): Promise<Auth> {
   const creds = getAdminCredentials();
   if (!creds) {
     throw new Error(
       "Firebase Admin SDK is not configured. Set FIREBASE_ADMIN_PROJECT_ID, FIREBASE_ADMIN_CLIENT_EMAIL, and FIREBASE_ADMIN_PRIVATE_KEY in .env.local."
     );
   }
+
+  const [{ cert, getApps, initializeApp }, { getAuth }] = await Promise.all([
+    import("firebase-admin/app"),
+    import("firebase-admin/auth"),
+  ]);
 
   if (!adminApp) {
     const existing = getApps();
@@ -60,6 +65,6 @@ export async function verifyBearerToken(
     throw new Error("UNAUTHORIZED: Empty Bearer token");
   }
 
-  const auth = getFirebaseAdminAuth();
+  const auth = await getFirebaseAdminAuth();
   return auth.verifyIdToken(token);
 }

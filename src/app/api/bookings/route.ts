@@ -8,6 +8,7 @@ import {
 import {
   getBookingsCollection,
   getCarsCollection,
+  getUsersCollection,
   parseObjectId,
   serializeBooking,
 } from "@/lib/db-collections";
@@ -31,39 +32,120 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Valid carId is required." }, { status: 400 });
   }
 
+  const useSavedDetails = Boolean(body.useSavedDetails);
+  const savedUser = authResult.dbUser;
   const customer = (body.customerDetails || {}) as Record<string, unknown>;
   const address = (customer.address || {}) as Record<string, unknown>;
   const schedule = (body.requestedSchedule || {}) as Record<string, unknown>;
 
-  const name = String(customer.name || authResult.dbUser.name || "").trim();
-  const email = String(customer.email || authResult.dbUser.email || "").trim();
-  const phone = String(customer.phone || authResult.dbUser.phone || "").trim();
-  const drivingLicenseNumber = String(
-    customer.drivingLicenseNumber ||
-      authResult.dbUser.drivingLicense?.licenseNumber ||
-      ""
+  const name = String(
+    useSavedDetails ? savedUser.name : customer.name || savedUser.name || ""
   ).trim();
-  const drivingLicenseDocumentUrl = String(
-    customer.drivingLicenseDocumentUrl ||
-      authResult.dbUser.drivingLicense?.documentUrl ||
-      ""
+  const email = String(
+    useSavedDetails ? savedUser.email : customer.email || savedUser.email || ""
+  ).trim();
+  const phone = String(
+    useSavedDetails ? savedUser.phone : customer.phone || savedUser.phone || ""
   ).trim();
 
-  const street = String(address.street || "").trim();
-  const city = String(address.city || "").trim();
-  const state = String(address.state || "").trim();
-  const pincode = String(address.pincode || "").trim();
+  const rawAadhaar = String(
+    useSavedDetails
+      ? savedUser.aadhaar?.aadhaarNumber || ""
+      : customer.aadhaarNumber || savedUser.aadhaar?.aadhaarNumber || ""
+  )
+    .replace(/[\s-]+/g, "")
+    .trim();
+  const aadhaarDocumentUrl = String(
+    useSavedDetails
+      ? savedUser.aadhaar?.documentUrl || ""
+      : customer.aadhaarDocumentUrl || savedUser.aadhaar?.documentUrl || ""
+  ).trim();
+  const aadhaarFileId = String(
+    useSavedDetails
+      ? savedUser.aadhaar?.imageKitFileId || ""
+      : customer.aadhaarFileId || savedUser.aadhaar?.imageKitFileId || ""
+  ).trim();
+
+  const drivingLicenseNumber = String(
+    useSavedDetails
+      ? savedUser.drivingLicense?.licenseNumber || ""
+      : customer.drivingLicenseNumber ||
+          savedUser.drivingLicense?.licenseNumber ||
+          ""
+  )
+    .trim()
+    .toUpperCase();
+  const drivingLicenseDocumentUrl = String(
+    useSavedDetails
+      ? savedUser.drivingLicense?.documentUrl || ""
+      : customer.drivingLicenseDocumentUrl ||
+          savedUser.drivingLicense?.documentUrl ||
+          ""
+  ).trim();
+  const drivingLicenseFileId = String(
+    useSavedDetails
+      ? savedUser.drivingLicense?.imageKitFileId || ""
+      : customer.drivingLicenseFileId ||
+          savedUser.drivingLicense?.imageKitFileId ||
+          ""
+  ).trim();
+
+  const street = String(
+    useSavedDetails
+      ? savedUser.address?.street || ""
+      : address.street || savedUser.address?.street || ""
+  ).trim();
+  const city = String(
+    useSavedDetails
+      ? savedUser.address?.city || ""
+      : address.city || savedUser.address?.city || ""
+  ).trim();
+  const state = String(
+    useSavedDetails
+      ? savedUser.address?.state || ""
+      : address.state || savedUser.address?.state || ""
+  ).trim();
+  const pincode = String(
+    useSavedDetails
+      ? savedUser.address?.pincode || ""
+      : address.pincode || savedUser.address?.pincode || ""
+  ).trim();
 
   const pickupLocation = String(schedule.pickupLocation || "").trim();
   const pickupDateTime = new Date(String(schedule.pickupDateTime || ""));
   const returnDateTime = new Date(String(schedule.returnDateTime || ""));
 
-  if (!name || !email || !phone || !drivingLicenseNumber) {
+  if (!name || !email || !phone) {
     return NextResponse.json(
-      {
-        error:
-          "Customer name, email, phone number, and driving licence number are required.",
-      },
+      { error: "Customer name, email, and phone number are required." },
+      { status: 400 }
+    );
+  }
+
+  if (!/^\d{12}$/.test(rawAadhaar)) {
+    return NextResponse.json(
+      { error: "Valid 12-digit Aadhaar Card number is compulsory." },
+      { status: 400 }
+    );
+  }
+
+  if (!aadhaarDocumentUrl) {
+    return NextResponse.json(
+      { error: "Aadhaar Card proof (PDF or Image) is compulsory." },
+      { status: 400 }
+    );
+  }
+
+  if (!drivingLicenseNumber) {
+    return NextResponse.json(
+      { error: "Driving Licence number is compulsory." },
+      { status: 400 }
+    );
+  }
+
+  if (!drivingLicenseDocumentUrl) {
+    return NextResponse.json(
+      { error: "Driving Licence proof (PDF or Image) is compulsory." },
       { status: 400 }
     );
   }
@@ -134,15 +216,19 @@ export async function POST(request: NextRequest) {
     const bookings = await getBookingsCollection();
     const insertResult = await bookings.insertOne({
       bookingNumber,
-      userId: authResult.dbUser._id,
+      userId: savedUser._id,
       carId: car._id,
       customerDetails: {
         name,
         email,
         phone,
         address: { street, city, state, pincode },
+        aadhaarNumber: rawAadhaar,
+        aadhaarDocumentUrl,
+        aadhaarFileId,
         drivingLicenseNumber,
         drivingLicenseDocumentUrl,
+        drivingLicenseFileId,
       },
       additionalRequirements: String(body.additionalRequirements || "").trim(),
       requestedSchedule: {
@@ -155,6 +241,44 @@ export async function POST(request: NextRequest) {
       createdAt: now,
       updatedAt: now,
     } as never);
+
+    // Persist verified customer contact & KYC details on user profile so
+    // subsequent bookings can reuse them via "Proceed with Same Details".
+    if (!useSavedDetails) {
+      const users = await getUsersCollection();
+      const aadhaarChanged =
+        rawAadhaar !== (savedUser.aadhaar?.aadhaarNumber || "");
+      const licenseChanged =
+        drivingLicenseNumber !== (savedUser.drivingLicense?.licenseNumber || "");
+
+      await users.updateOne(
+        { _id: savedUser._id },
+        {
+          $set: {
+            name,
+            phone,
+            address: { street, city, state, pincode },
+            aadhaar: {
+              aadhaarNumber: rawAadhaar,
+              documentUrl: aadhaarDocumentUrl,
+              imageKitFileId: aadhaarFileId,
+              verified: aadhaarChanged
+                ? false
+                : Boolean(savedUser.aadhaar?.verified),
+            },
+            drivingLicense: {
+              licenseNumber: drivingLicenseNumber,
+              documentUrl: drivingLicenseDocumentUrl,
+              imageKitFileId: drivingLicenseFileId,
+              verified: licenseChanged
+                ? false
+                : Boolean(savedUser.drivingLicense?.verified),
+            },
+            updatedAt: now,
+          },
+        }
+      );
+    }
 
     const created = await bookings.findOne({ _id: insertResult.insertedId });
 

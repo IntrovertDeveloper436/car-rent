@@ -5,21 +5,37 @@ export interface ImageKitUploadedFile {
   thumbnailUrl?: string;
 }
 
+function isSupportedDocumentFile(file: File, allowPdf: boolean): boolean {
+  if (file.type.startsWith("image/")) return true;
+  if (
+    allowPdf &&
+    (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"))
+  ) {
+    return true;
+  }
+  return false;
+}
+
 /**
- * Uploads an image directly from the browser to ImageKit using short-lived
- * signed authentication parameters fetched from /api/imagekit/auth.
+ * Uploads an image or PDF document directly from the browser to ImageKit
+ * using short-lived signed authentication parameters fetched from /api/imagekit/auth.
  */
-export async function uploadImageToImageKit(
+export async function uploadDocumentToImageKit(
   file: File,
   token: string | null,
-  folder = "/car-rental"
+  folder = "/car-rental",
+  allowPdf = true
 ): Promise<ImageKitUploadedFile> {
-  if (!file.type.startsWith("image/")) {
-    throw new Error("Only image files are supported.");
+  if (!isSupportedDocumentFile(file, allowPdf)) {
+    throw new Error(
+      allowPdf
+        ? "Only image files (JPG/PNG/WEBP) or PDF documents are supported."
+        : "Only image files are supported."
+    );
   }
 
   if (file.size > 10 * 1024 * 1024) {
-    throw new Error("Image must be 10 MB or smaller.");
+    throw new Error("File must be 10 MB or smaller.");
   }
 
   const headers: Record<string, string> = {};
@@ -63,4 +79,12 @@ export async function uploadImageToImageKit(
     name: uploadData.name,
     thumbnailUrl: uploadData.thumbnailUrl,
   };
+}
+
+export async function uploadImageToImageKit(
+  file: File,
+  token: string | null,
+  folder = "/car-rental"
+): Promise<ImageKitUploadedFile> {
+  return uploadDocumentToImageKit(file, token, folder, false);
 }

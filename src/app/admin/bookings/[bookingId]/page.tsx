@@ -1,11 +1,11 @@
 "use client";
 
 import React, { Suspense, use, useEffect, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowLeft, CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { AdminShell } from "@/components/AdminShell";
+import { DocumentPreviewCard } from "@/components/DocumentPreviewCard";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useAuth } from "@/context/AuthContext";
 import { toDateTimeLocalValue } from "@/lib/date-utils";
@@ -226,6 +226,14 @@ function AdminBookingDetailContent({
                   </div>
                   <div>
                     <dt className="text-[11px] uppercase tracking-wider text-[#A0A0A0]">
+                      Aadhaar Card
+                    </dt>
+                    <dd className="font-mono font-semibold text-[#39FF14]">
+                      {booking.customerDetails.aadhaarNumber || "Not provided"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] uppercase tracking-wider text-[#A0A0A0]">
                       Driving Licence
                     </dt>
                     <dd className="font-mono font-semibold text-[#39FF14]">
@@ -234,15 +242,21 @@ function AdminBookingDetailContent({
                   </div>
                 </dl>
 
-                {booking.customerDetails.drivingLicenseDocumentUrl && (
-                  <div className="relative mt-4 h-40 w-full overflow-hidden rounded-md border border-zinc-800 bg-[#050505]">
-                    <Image
-                      src={booking.customerDetails.drivingLicenseDocumentUrl}
-                      alt="Customer driving licence"
-                      fill
-                      sizes="400px"
-                      className="object-contain"
-                    />
+                {(booking.customerDetails.aadhaarDocumentUrl ||
+                  booking.customerDetails.drivingLicenseDocumentUrl) && (
+                  <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {booking.customerDetails.aadhaarDocumentUrl && (
+                      <DocumentPreviewCard
+                        url={booking.customerDetails.aadhaarDocumentUrl}
+                        label="Aadhaar Proof"
+                      />
+                    )}
+                    {booking.customerDetails.drivingLicenseDocumentUrl && (
+                      <DocumentPreviewCard
+                        url={booking.customerDetails.drivingLicenseDocumentUrl}
+                        label="Driving Licence Proof"
+                      />
+                    )}
                   </div>
                 )}
               </section>

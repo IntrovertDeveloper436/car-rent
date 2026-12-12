@@ -1,10 +1,10 @@
 "use client";
 
 import React, { Suspense, use, useEffect, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { AdminShell } from "@/components/AdminShell";
+import { DocumentPreviewCard } from "@/components/DocumentPreviewCard";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useAuth } from "@/context/AuthContext";
 import type { PublicBooking, PublicUser } from "@/types/models";
@@ -89,23 +89,34 @@ function AdminCustomerDetailContent({
                 : "Not provided"}
             </p>
             <p>
+              <strong className="text-white">Aadhaar Card:</strong>{" "}
+              <span className="font-mono text-[#39FF14]">
+                {customer.aadhaar?.aadhaarNumber || "Not provided"}
+              </span>
+            </p>
+            <p>
               <strong className="text-white">Driving Licence:</strong>{" "}
-              {customer.drivingLicense?.licenseNumber || "Not provided"}
+              <span className="font-mono text-[#39FF14]">
+                {customer.drivingLicense?.licenseNumber || "Not provided"}
+              </span>
             </p>
             <p>
               <strong className="text-white">Registered:</strong>{" "}
               {new Date(customer.createdAt).toLocaleString()}
             </p>
+            {customer.aadhaar?.documentUrl && (
+              <DocumentPreviewCard
+                url={customer.aadhaar.documentUrl}
+                label="Aadhaar Proof"
+                className="mt-3"
+              />
+            )}
             {customer.drivingLicense?.documentUrl && (
-              <div className="relative mt-3 h-40 w-full overflow-hidden rounded-md border border-zinc-800 bg-[#050505]">
-                <Image
-                  src={customer.drivingLicense.documentUrl}
-                  alt="Driving licence"
-                  fill
-                  sizes="380px"
-                  className="object-contain"
-                />
-              </div>
+              <DocumentPreviewCard
+                url={customer.drivingLicense.documentUrl}
+                label="Driving Licence Proof"
+                className="mt-3"
+              />
             )}
           </section>
 

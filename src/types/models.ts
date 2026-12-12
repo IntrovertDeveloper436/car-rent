@@ -17,6 +17,13 @@ export interface DrivingLicense {
   verified: boolean;
 }
 
+export interface AadhaarDetails {
+  aadhaarNumber: string;
+  documentUrl: string;
+  imageKitFileId: string;
+  verified: boolean;
+}
+
 export interface StoredImage {
   url: string;
   fileId: string;
@@ -32,6 +39,7 @@ export interface UserDocument {
   phone: string;
   address: Address;
   drivingLicense: DrivingLicense;
+  aadhaar?: AadhaarDetails;
   profileImage: StoredImage;
   accountStatus: AccountStatus;
   provider?: string;
@@ -48,6 +56,7 @@ export interface PublicUser {
   phone: string;
   address: Address;
   drivingLicense: DrivingLicense;
+  aadhaar?: AadhaarDetails;
   profileImage: StoredImage;
   accountStatus: AccountStatus;
   provider?: string;
@@ -138,8 +147,12 @@ export interface BookingCustomerDetails {
   email: string;
   phone: string;
   address: Address;
+  aadhaarNumber?: string;
+  aadhaarDocumentUrl?: string;
+  aadhaarFileId?: string;
   drivingLicenseNumber: string;
   drivingLicenseDocumentUrl: string;
+  drivingLicenseFileId?: string;
 }
 
 export interface BookingSchedule {

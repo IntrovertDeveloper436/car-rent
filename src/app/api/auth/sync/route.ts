@@ -110,6 +110,12 @@ export async function POST(request: NextRequest) {
         imageKitFileId: "",
         verified: false,
       },
+      aadhaar: {
+        aadhaarNumber: "",
+        documentUrl: "",
+        imageKitFileId: "",
+        verified: false,
+      },
       profileImage: {
         url: photoUrl,
         fileId: "",

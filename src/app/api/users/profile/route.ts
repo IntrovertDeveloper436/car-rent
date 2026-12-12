@@ -16,6 +16,11 @@ interface ProfilePayload {
     documentUrl?: string;
     imageKitFileId?: string;
   };
+  aadhaar?: {
+    aadhaarNumber?: string;
+    documentUrl?: string;
+    imageKitFileId?: string;
+  };
   profileImage?: {
     url?: string;
     fileId?: string;
@@ -84,6 +89,35 @@ async function handleProfileUpdate(request: NextRequest) {
     verified: licenseChanged ? false : Boolean(current.drivingLicense?.verified),
   };
 
+  const rawAadhaarNumber =
+    typeof body.aadhaar?.aadhaarNumber === "string"
+      ? body.aadhaar.aadhaarNumber.replace(/[\s-]+/g, "").trim()
+      : current.aadhaar?.aadhaarNumber || "";
+
+  if (rawAadhaarNumber && !/^\d{12}$/.test(rawAadhaarNumber)) {
+    return NextResponse.json(
+      { error: "Aadhaar number must be exactly 12 digits." },
+      { status: 400 }
+    );
+  }
+
+  const aadhaarChanged =
+    typeof body.aadhaar?.aadhaarNumber === "string" &&
+    rawAadhaarNumber !== (current.aadhaar?.aadhaarNumber || "");
+
+  const nextAadhaar = {
+    aadhaarNumber: rawAadhaarNumber,
+    documentUrl:
+      typeof body.aadhaar?.documentUrl === "string"
+        ? body.aadhaar.documentUrl.trim()
+        : current.aadhaar?.documentUrl || "",
+    imageKitFileId:
+      typeof body.aadhaar?.imageKitFileId === "string"
+        ? body.aadhaar.imageKitFileId.trim()
+        : current.aadhaar?.imageKitFileId || "",
+    verified: aadhaarChanged ? false : Boolean(current.aadhaar?.verified),
+  };
+
   const nextProfileImage = {
     url:
       typeof body.profileImage?.url === "string"
@@ -105,6 +139,7 @@ async function handleProfileUpdate(request: NextRequest) {
           phone: nextPhone,
           address: nextAddress,
           drivingLicense: nextDrivingLicense,
+          aadhaar: nextAadhaar,
           profileImage: nextProfileImage,
           updatedAt: new Date(),
         },

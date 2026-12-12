@@ -4,12 +4,39 @@ import React, { Suspense, use, useEffect, useMemo, useRef, useState } from "reac
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Car, CheckCircle2, ImagePlus, Loader2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Car,
+  CheckCircle2,
+  Edit3,
+  FileUp,
+  Loader2,
+  ShieldCheck,
+} from "lucide-react";
+import { DocumentPreviewCard } from "@/components/DocumentPreviewCard";
 import { Navbar } from "@/components/Navbar";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { useAuth } from "@/context/AuthContext";
-import { uploadImageToImageKit } from "@/lib/upload-client";
+import { uploadDocumentToImageKit } from "@/lib/upload-client";
 import type { PublicCar, PublicUser } from "@/types/models";
+
+function hasCompleteSavedKyc(profile: PublicUser | null): boolean {
+  if (!profile) return false;
+  const cleanAadhaar = (profile.aadhaar?.aadhaarNumber || "").replace(/[\s-]+/g, "");
+  return Boolean(
+    profile.name?.trim() &&
+      profile.email?.trim() &&
+      profile.phone?.trim() &&
+      profile.address?.street?.trim() &&
+      profile.address?.city?.trim() &&
+      profile.address?.state?.trim() &&
+      profile.address?.pincode?.trim() &&
+      /^\d{12}$/.test(cleanAadhaar) &&
+      profile.aadhaar?.documentUrl?.trim() &&
+      profile.drivingLicense?.licenseNumber?.trim() &&
+      profile.drivingLicense?.documentUrl?.trim()
+  );
+}
 
 function BookingFormInner({
   carId,
@@ -18,9 +45,13 @@ function BookingFormInner({
   carId: string;
   initialProfile: PublicUser | null;
 }) {
-  const { authFetch, getIdToken } = useAuth();
+  const { authFetch, getIdToken, refreshProfile } = useAuth();
   const router = useRouter();
-  const fileRef = useRef<HTMLInputElement | null>(null);
+  const aadhaarFileRef = useRef<HTMLInputElement | null>(null);
+  const licenseFileRef = useRef<HTMLInputElement | null>(null);
+
+  const savedReady = hasCompleteSavedKyc(initialProfile);
+  const [useSavedDetails, setUseSavedDetails] = useState(savedReady);
 
   const [car, setCar] = useState<PublicCar | null>(null);
   const [loadingCar, setLoadingCar] = useState(true);
@@ -36,19 +67,34 @@ function BookingFormInner({
   const [pincode, setPincode] = useState(
     initialProfile?.address?.pincode || ""
   );
+
+  const [aadhaarNumber, setAadhaarNumber] = useState(
+    initialProfile?.aadhaar?.aadhaarNumber || ""
+  );
+  const [aadhaarDocUrl, setAadhaarDocUrl] = useState(
+    initialProfile?.aadhaar?.documentUrl || ""
+  );
+  const [aadhaarFileId, setAadhaarFileId] = useState(
+    initialProfile?.aadhaar?.imageKitFileId || ""
+  );
+
   const [licenseNumber, setLicenseNumber] = useState(
     initialProfile?.drivingLicense?.licenseNumber || ""
   );
   const [licenseDocUrl, setLicenseDocUrl] = useState(
     initialProfile?.drivingLicense?.documentUrl || ""
   );
+  const [licenseFileId, setLicenseFileId] = useState(
+    initialProfile?.drivingLicense?.imageKitFileId || ""
+  );
 
   const [pickupDateTime, setPickupDateTime] = useState("");
   const [returnDateTime, setReturnDateTime] = useState("");
-  const [pickupLocation, setPickupLocation] = useState("Main City Hub");
+  const [pickupLocation, setPickupLocation] = useState("Balasore Station Road Hub");
   const [additionalRequirements, setAdditionalRequirements] = useState("");
 
-  const [uploadingDoc, setUploadingDoc] = useState(false);
+  const [uploadingAadhaar, setUploadingAadhaar] = useState(false);
+  const [uploadingLicense, setUploadingLicense] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -79,7 +125,11 @@ function BookingFormInner({
     if (!car || !pickupDateTime || !returnDateTime) return null;
     const start = new Date(pickupDateTime);
     const end = new Date(returnDateTime);
-    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) {
+    if (
+      Number.isNaN(start.getTime()) ||
+      Number.isNaN(end.getTime()) ||
+      end <= start
+    ) {
       return null;
     }
     const days = Math.max(
@@ -91,29 +141,78 @@ function BookingFormInner({
     return { days, base, deposit, total: base + deposit };
   }, [car, pickupDateTime, returnDateTime]);
 
-  const handleLicenseUpload = async (file: File | null) => {
+  const handleAadhaarUpload = async (file: File | null) => {
     if (!file) return;
     setError(null);
-    setUploadingDoc(true);
+    setUploadingAadhaar(true);
     try {
       const token = await getIdToken();
       if (!token) throw new Error("Missing authentication token.");
-      const uploaded = await uploadImageToImageKit(
+      const uploaded = await uploadDocumentToImageKit(
         file,
         token,
-        "/car-rental/licenses"
+        "/car-rental/aadhaar",
+        true
+      );
+      setAadhaarDocUrl(uploaded.url);
+      setAadhaarFileId(uploaded.fileId);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to upload Aadhaar proof."
+      );
+    } finally {
+      setUploadingAadhaar(false);
+    }
+  };
+
+  const handleLicenseUpload = async (file: File | null) => {
+    if (!file) return;
+    setError(null);
+    setUploadingLicense(true);
+    try {
+      const token = await getIdToken();
+      if (!token) throw new Error("Missing authentication token.");
+      const uploaded = await uploadDocumentToImageKit(
+        file,
+        token,
+        "/car-rental/licenses",
+        true
       );
       setLicenseDocUrl(uploaded.url);
+      setLicenseFileId(uploaded.fileId);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to upload licence.");
+      setError(
+        err instanceof Error ? err.message : "Failed to upload licence proof."
+      );
     } finally {
-      setUploadingDoc(false);
+      setUploadingLicense(false);
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if (!useSavedDetails) {
+      const cleanAadhaar = aadhaarNumber.replace(/[\s-]+/g, "").trim();
+      if (!/^\d{12}$/.test(cleanAadhaar)) {
+        setError("Please enter a valid 12-digit Aadhaar Card number.");
+        return;
+      }
+      if (!aadhaarDocUrl.trim()) {
+        setError("Please upload your Aadhaar Card proof (PDF or Image).");
+        return;
+      }
+      if (!licenseNumber.trim()) {
+        setError("Please enter your Driving Licence number.");
+        return;
+      }
+      if (!licenseDocUrl.trim()) {
+        setError("Please upload your Driving Licence proof (PDF or Image).");
+        return;
+      }
+    }
+
     setSubmitting(true);
 
     try {
@@ -122,6 +221,7 @@ function BookingFormInner({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           carId,
+          useSavedDetails,
           customerDetails: {
             name,
             email,
@@ -132,8 +232,12 @@ function BookingFormInner({
               state: stateName,
               pincode,
             },
-            drivingLicenseNumber: licenseNumber,
+            aadhaarNumber: aadhaarNumber.replace(/[\s-]+/g, "").trim(),
+            aadhaarDocumentUrl: aadhaarDocUrl,
+            aadhaarFileId,
+            drivingLicenseNumber: licenseNumber.trim().toUpperCase(),
             drivingLicenseDocumentUrl: licenseDocUrl,
+            drivingLicenseFileId: licenseFileId,
           },
           requestedSchedule: {
             pickupDateTime,
@@ -149,6 +253,7 @@ function BookingFormInner({
         throw new Error(data.error || "Could not submit booking request.");
       }
 
+      await refreshProfile().catch(() => {});
       router.push(`/dashboard/bookings/${data.booking._id}`);
     } catch (err) {
       setError(
@@ -173,7 +278,7 @@ function BookingFormInner({
 
   if (!car) {
     return (
-      <div className="rounded-2xl border border-rose-200 bg-rose-50 p-8 text-center text-sm text-rose-700">
+      <div className="rounded-lg border border-rose-500/40 bg-rose-950/40 p-8 text-center text-sm text-rose-300">
         {error || "Vehicle not found."}
       </div>
     );
@@ -186,129 +291,323 @@ function BookingFormInner({
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
       <form onSubmit={handleSubmit} className="space-y-6 lg:col-span-8">
         {error && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300">
+          <div className="rounded-lg border border-rose-500/40 bg-rose-950/40 p-3 text-xs font-medium text-rose-200">
             {error}
           </div>
         )}
 
-        {/* Customer Details */}
-        <section className="rounded-lg border border-zinc-800 bg-[#111111] p-5 sm:p-6">
-          <h2 className="mb-4 font-display text-sm font-bold uppercase tracking-wider text-white">
-            Customer Information
-          </h2>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className={labelClass}>Full Name *</label>
-              <input
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label className={labelClass}>Email *</label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label className={labelClass}>Phone Number *</label>
-              <input
-                type="tel"
-                required
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label className={labelClass}>Driving Licence Number *</label>
-              <input
-                required
-                value={licenseNumber}
-                onChange={(e) => setLicenseNumber(e.target.value)}
-                placeholder="DL-1420110012345"
-                className={inputClass}
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label className={labelClass}>Street Address *</label>
-              <input
-                required
-                value={street}
-                onChange={(e) => setStreet(e.target.value)}
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label className={labelClass}>City *</label>
-              <input
-                required
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label className={labelClass}>State *</label>
-              <input
-                required
-                value={stateName}
-                onChange={(e) => setStateName(e.target.value)}
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label className={labelClass}>PIN Code *</label>
-              <input
-                required
-                value={pincode}
-                onChange={(e) => setPincode(e.target.value)}
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label className={labelClass}>
-                Driving Licence Image (Optional)
-              </label>
-              <div className="flex items-center gap-2">
+        {/* Saved Details Option for Repeat Bookings */}
+        {savedReady && initialProfile && (
+          <section className="rounded-lg border border-[#39FF14]/40 bg-[#111111] p-5 sm:p-6">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#39FF14]/40 bg-[#39FF14]/10 text-[#39FF14]">
+                  <ShieldCheck className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="font-display text-sm font-bold uppercase tracking-wider text-white">
+                    Saved KYC &amp; Contact Details Found
+                  </h2>
+                  <p className="mt-0.5 text-xs text-[#A0A0A0]">
+                    Your address, Aadhaar proof, and Driving Licence proof from
+                    your profile are ready to reuse.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={() => fileRef.current?.click()}
-                  disabled={uploadingDoc}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-zinc-700 bg-[#050505] px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-[#39FF14]"
+                  onClick={() => setUseSavedDetails(true)}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 text-xs font-bold uppercase tracking-wider transition ${
+                    useSavedDetails
+                      ? "bg-[#39FF14] text-black"
+                      : "border border-zinc-700 bg-[#050505] text-zinc-300 hover:border-[#39FF14]"
+                  }`}
                 >
-                  {uploadingDoc ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <ImagePlus className="h-4 w-4 text-[#39FF14]" />
-                  )}
-                  {licenseDocUrl ? "Replace Document" : "Upload Licence"}
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  Proceed with Same Details
                 </button>
-                {licenseDocUrl && (
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-[#39FF14]">
-                    <CheckCircle2 className="h-4 w-4" />
-                    Uploaded
-                  </span>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setUseSavedDetails(false)}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 text-xs font-bold uppercase tracking-wider transition ${
+                    !useSavedDetails
+                      ? "bg-[#39FF14] text-black"
+                      : "border border-zinc-700 bg-[#050505] text-zinc-300 hover:border-[#39FF14]"
+                  }`}
+                >
+                  <Edit3 className="h-3.5 w-3.5" />
+                  Edit Details
+                </button>
               </div>
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) =>
-                  handleLicenseUpload(e.target.files?.[0] ?? null)
-                }
-              />
             </div>
-          </div>
-        </section>
+
+            {useSavedDetails && (
+              <div className="mt-4 grid grid-cols-1 gap-4 rounded-md border border-zinc-800 bg-[#050505] p-4 text-xs sm:grid-cols-2">
+                <div>
+                  <p className="text-[11px] uppercase tracking-wider text-[#A0A0A0]">
+                    Customer &amp; Contact
+                  </p>
+                  <p className="mt-1 font-semibold text-white">
+                    {initialProfile.name}
+                  </p>
+                  <p className="text-zinc-300">
+                    {initialProfile.email} · {initialProfile.phone}
+                  </p>
+                  <p className="mt-1 text-[#A0A0A0]">
+                    {initialProfile.address.street}, {initialProfile.address.city},{" "}
+                    {initialProfile.address.state} {initialProfile.address.pincode}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-[11px] uppercase tracking-wider text-[#A0A0A0]">
+                    Verified Documents
+                  </p>
+                  <p className="mt-1 text-zinc-200">
+                    <strong className="text-white">Aadhaar:</strong>{" "}
+                    <span className="font-mono text-[#39FF14]">
+                      {initialProfile.aadhaar?.aadhaarNumber}
+                    </span>
+                  </p>
+                  <p className="mt-1 text-zinc-200">
+                    <strong className="text-white">Driving Licence:</strong>{" "}
+                    <span className="font-mono text-[#39FF14]">
+                      {initialProfile.drivingLicense.licenseNumber}
+                    </span>
+                  </p>
+                </div>
+
+                <div className="sm:col-span-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <DocumentPreviewCard
+                    url={initialProfile.aadhaar?.documentUrl || ""}
+                    label="Saved Aadhaar Proof"
+                  />
+                  <DocumentPreviewCard
+                    url={initialProfile.drivingLicense.documentUrl}
+                    label="Saved Driving Licence Proof"
+                  />
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Full Customer & KYC Form (First-time or when editing details) */}
+        {!useSavedDetails && (
+          <>
+            <section className="rounded-lg border border-zinc-800 bg-[#111111] p-5 sm:p-6">
+              <h2 className="mb-4 font-display text-sm font-bold uppercase tracking-wider text-white">
+                Customer Information
+              </h2>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className={labelClass}>Full Name *</label>
+                  <input
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>Email *</label>
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>Phone Number *</label>
+                  <input
+                    type="tel"
+                    required
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="+91 98765 43210"
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>PIN Code *</label>
+                  <input
+                    required
+                    value={pincode}
+                    onChange={(e) => setPincode(e.target.value)}
+                    placeholder="756001"
+                    className={inputClass}
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className={labelClass}>Street Address *</label>
+                  <input
+                    required
+                    value={street}
+                    onChange={(e) => setStreet(e.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>City *</label>
+                  <input
+                    required
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>State *</label>
+                  <input
+                    required
+                    value={stateName}
+                    onChange={(e) => setStateName(e.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+            </section>
+
+            <section className="rounded-lg border border-zinc-800 bg-[#111111] p-5 sm:p-6">
+              <div className="mb-4">
+                <h2 className="font-display text-sm font-bold uppercase tracking-wider text-white">
+                  Compulsory KYC Verification (Aadhaar &amp; Driving Licence)
+                </h2>
+                <p className="mt-1 text-xs text-[#A0A0A0]">
+                  Both Aadhaar Card and Driving Licence numbers with PDF or Image
+                  proofs are required and saved for your future bookings.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                {/* Aadhaar Column */}
+                <div className="space-y-3 rounded-md border border-zinc-800 bg-[#050505] p-4">
+                  <div>
+                    <label className={labelClass}>
+                      Aadhaar Card Number (12 digits) *
+                    </label>
+                    <input
+                      required
+                      inputMode="numeric"
+                      value={aadhaarNumber}
+                      onChange={(e) => setAadhaarNumber(e.target.value)}
+                      placeholder="1234 5678 9012"
+                      className={`${inputClass} font-mono`}
+                    />
+                  </div>
+
+                  <div>
+                    <label className={labelClass}>
+                      Aadhaar Proof (PDF or Image) *
+                    </label>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => aadhaarFileRef.current?.click()}
+                        disabled={uploadingAadhaar}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-zinc-700 bg-[#111111] px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-[#39FF14]"
+                      >
+                        {uploadingAadhaar ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <FileUp className="h-4 w-4 text-[#39FF14]" />
+                        )}
+                        {aadhaarDocUrl ? "Replace Proof" : "Upload Aadhaar PDF/Image"}
+                      </button>
+                      {aadhaarDocUrl && (
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-[#39FF14]">
+                          <CheckCircle2 className="h-4 w-4" />
+                          Attached
+                        </span>
+                      )}
+                    </div>
+                    <input
+                      ref={aadhaarFileRef}
+                      type="file"
+                      accept="image/*,application/pdf,.pdf"
+                      className="hidden"
+                      onChange={(e) =>
+                        handleAadhaarUpload(e.target.files?.[0] ?? null)
+                      }
+                    />
+                  </div>
+
+                  {aadhaarDocUrl && (
+                    <DocumentPreviewCard
+                      url={aadhaarDocUrl}
+                      label="Aadhaar Card Proof"
+                    />
+                  )}
+                </div>
+
+                {/* Driving Licence Column */}
+                <div className="space-y-3 rounded-md border border-zinc-800 bg-[#050505] p-4">
+                  <div>
+                    <label className={labelClass}>
+                      Driving Licence Number *
+                    </label>
+                    <input
+                      required
+                      value={licenseNumber}
+                      onChange={(e) =>
+                        setLicenseNumber(e.target.value.toUpperCase())
+                      }
+                      placeholder="OD01 20200012345"
+                      className={`${inputClass} font-mono uppercase`}
+                    />
+                  </div>
+
+                  <div>
+                    <label className={labelClass}>
+                      Driving Licence Proof (PDF or Image) *
+                    </label>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => licenseFileRef.current?.click()}
+                        disabled={uploadingLicense}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-zinc-700 bg-[#111111] px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-[#39FF14]"
+                      >
+                        {uploadingLicense ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <FileUp className="h-4 w-4 text-[#39FF14]" />
+                        )}
+                        {licenseDocUrl ? "Replace Proof" : "Upload DL PDF/Image"}
+                      </button>
+                      {licenseDocUrl && (
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-[#39FF14]">
+                          <CheckCircle2 className="h-4 w-4" />
+                          Attached
+                        </span>
+                      )}
+                    </div>
+                    <input
+                      ref={licenseFileRef}
+                      type="file"
+                      accept="image/*,application/pdf,.pdf"
+                      className="hidden"
+                      onChange={(e) =>
+                        handleLicenseUpload(e.target.files?.[0] ?? null)
+                      }
+                    />
+                  </div>
+
+                  {licenseDocUrl && (
+                    <DocumentPreviewCard
+                      url={licenseDocUrl}
+                      label="Driving Licence Proof"
+                    />
+                  )}
+                </div>
+              </div>
+            </section>
+          </>
+        )}
 
         {/* Rental Schedule */}
         <section className="rounded-lg border border-zinc-800 bg-[#111111] p-5 sm:p-6">
@@ -360,8 +659,8 @@ function BookingFormInner({
 
         <button
           type="submit"
-          disabled={submitting || uploadingDoc}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-lime-400 px-5 py-3 text-sm font-bold text-black shadow-[0_0_20px_rgba(163,230,53,0.25)] transition hover:bg-lime-300 disabled:opacity-50"
+          disabled={submitting || uploadingAadhaar || uploadingLicense}
+          className="flex w-full items-center justify-center gap-2 rounded-md bg-[#39FF14] px-5 py-3 text-sm font-bold uppercase tracking-wider text-black shadow-[0_0_20px_rgba(57,255,20,0.25)] transition hover:bg-[#57ff38] disabled:opacity-50"
         >
           {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
           Submit Booking Request
@@ -436,7 +735,8 @@ function BookingFormInner({
 
           <p className="mt-4 text-[11px] leading-relaxed text-[#A0A0A0]">
             Requests start in <strong>PENDING</strong> status. An administrator
-            reviews availability and confirms your official schedule.
+            reviews your Aadhaar &amp; Driving Licence verification and confirms
+            your official schedule.
           </p>
         </div>
       </aside>

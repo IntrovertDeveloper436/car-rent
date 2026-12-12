@@ -128,6 +128,12 @@ export function serializeUser(doc: UserDocument): PublicUser {
     phone: doc.phone,
     address: doc.address,
     drivingLicense: doc.drivingLicense,
+    aadhaar: doc.aadhaar || {
+      aadhaarNumber: "",
+      documentUrl: "",
+      imageKitFileId: "",
+      verified: false,
+    },
     profileImage: doc.profileImage,
     accountStatus: doc.accountStatus,
     provider: doc.provider,

@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, Car, CheckCircle2, Circle, Loader2 } from "lucide-react";
 import { CustomerShell } from "@/components/CustomerShell";
+import { DocumentPreviewCard } from "@/components/DocumentPreviewCard";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useAuth } from "@/context/AuthContext";
 import type { PublicBooking } from "@/types/models";
@@ -266,10 +267,38 @@ function CustomerBookingDetailContent({
                 {booking.customerDetails.address.state}{" "}
                 {booking.customerDetails.address.pincode}
               </p>
+              {booking.customerDetails.aadhaarNumber && (
+                <p className="mt-1">
+                  <strong>Aadhaar Card:</strong>{" "}
+                  <span className="font-mono text-[#39FF14]">
+                    {booking.customerDetails.aadhaarNumber}
+                  </span>
+                </p>
+              )}
               <p className="mt-1">
                 <strong>Driving Licence:</strong>{" "}
-                {booking.customerDetails.drivingLicenseNumber}
+                <span className="font-mono text-[#39FF14]">
+                  {booking.customerDetails.drivingLicenseNumber}
+                </span>
               </p>
+
+              {(booking.customerDetails.aadhaarDocumentUrl ||
+                booking.customerDetails.drivingLicenseDocumentUrl) && (
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {booking.customerDetails.aadhaarDocumentUrl && (
+                    <DocumentPreviewCard
+                      url={booking.customerDetails.aadhaarDocumentUrl}
+                      label="Aadhaar Proof"
+                    />
+                  )}
+                  {booking.customerDetails.drivingLicenseDocumentUrl && (
+                    <DocumentPreviewCard
+                      url={booking.customerDetails.drivingLicenseDocumentUrl}
+                      label="Driving Licence Proof"
+                    />
+                  )}
+                </div>
+              )}
             </section>
           </div>
 
