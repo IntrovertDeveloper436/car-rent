@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckCircle2, FileSignature, ShieldAlert } from "lucide-react";
+import { TURBO_CONTACT_EMAIL } from "@/lib/brand-constants";
 import {
   AGREEMENT_CLAUSES,
   AGREEMENT_HEADER,
@@ -75,6 +76,7 @@ export function RentalAgreementCard({
               {AGREEMENT_HEADER.agencyName}
             </p>
             <p className="text-[#A0A0A0]">{AGREEMENT_HEADER.agencyAddress}</p>
+            <p className="text-[#A0A0A0]">Email: {TURBO_CONTACT_EMAIL}</p>
           </div>
         </div>
 

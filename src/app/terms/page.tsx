@@ -1,4 +1,5 @@
 import { LegalPageShell } from "@/components/LegalPageShell";
+import { TURBO_CONTACT_EMAIL } from "@/lib/brand-constants";
 
 export default function TermsPage() {
   return (
@@ -36,6 +37,14 @@ export default function TermsPage() {
         <p className="mt-2 text-sm leading-relaxed text-zinc-300">
           Renters are responsible for adhering to traffic laws and returning the
           vehicle in the same operational condition recorded during handover.
+          For support or disputes, contact{" "}
+          <a
+            href={`mailto:${TURBO_CONTACT_EMAIL}`}
+            className="font-semibold text-[#39FF14] hover:underline"
+          >
+            {TURBO_CONTACT_EMAIL}
+          </a>
+          .
         </p>
       </section>
     </LegalPageShell>

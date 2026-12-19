@@ -10,6 +10,7 @@ import {
   Compass,
   ExternalLink,
   KeyRound,
+  Mail,
   MapPin,
   MessageCircle,
   Phone,
@@ -26,6 +27,7 @@ import { ScrollProgressHUD } from "@/components/landing/ScrollProgressHUD";
 import { TiltCard } from "@/components/landing/TiltCard";
 import { Navbar } from "@/components/Navbar";
 import { Reveal } from "@/components/Reveal";
+import { TURBO_CONTACT_EMAIL } from "@/lib/brand-constants";
 import type { PublicCar } from "@/types/models";
 
 const FLEET_FILTERS = [
@@ -488,9 +490,26 @@ export default function HomePage() {
                         </a>
                       </div>
                     </div>
+
+                    <div className="flex items-start gap-3.5">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-[#39FF14]/40 bg-[#39FF14]/10 text-[#39FF14]">
+                        <Mail className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#A0A0A0]">
+                          Email
+                        </p>
+                        <a
+                          href={`mailto:${TURBO_CONTACT_EMAIL}`}
+                          className="mt-1.5 inline-block break-all text-sm font-semibold text-white transition hover:text-[#39FF14]"
+                        >
+                          {TURBO_CONTACT_EMAIL}
+                        </a>
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
+                  <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <a
                       href="tel:+918249363248"
                       className="inline-flex items-center justify-center gap-2 rounded-md bg-[#39FF14] px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-black transition hover:bg-[#57ff38]"
@@ -506,6 +525,13 @@ export default function HomePage() {
                     >
                       <MessageCircle className="h-3.5 w-3.5" />
                       WhatsApp
+                    </a>
+                    <a
+                      href={`mailto:${TURBO_CONTACT_EMAIL}`}
+                      className="inline-flex items-center justify-center gap-2 rounded-md border border-zinc-700 bg-[#050505] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white transition hover:border-[#39FF14] hover:text-[#39FF14]"
+                    >
+                      <Mail className="h-3.5 w-3.5" />
+                      Email Us
                     </a>
                     <a
                       href={`https://www.google.com/maps/search/?api=1&query=${MAPS_QUERY}`}

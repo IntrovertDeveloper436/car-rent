@@ -1,4 +1,5 @@
 import { LegalPageShell } from "@/components/LegalPageShell";
+import { TURBO_CONTACT_EMAIL } from "@/lib/brand-constants";
 
 export default function PrivacyPage() {
   return (
@@ -36,6 +37,14 @@ export default function PrivacyPage() {
         <p className="mt-2 text-sm leading-relaxed text-zinc-300">
           Customers can view and update their own profile and bookings;
           administrative access is protected by role-based server authorization.
+          For data deletion or privacy requests, email{" "}
+          <a
+            href={`mailto:${TURBO_CONTACT_EMAIL}`}
+            className="font-semibold text-[#39FF14] hover:underline"
+          >
+            {TURBO_CONTACT_EMAIL}
+          </a>
+          .
         </p>
       </section>
     </LegalPageShell>

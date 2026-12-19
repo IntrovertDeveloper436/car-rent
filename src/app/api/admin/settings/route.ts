@@ -7,6 +7,7 @@ export interface AdminSettingsData {
   businessName: string;
   tagline: string;
   contactPhone: string;
+  contactEmail: string;
   pickupHubAddress: string;
   defaultPickupLocation: string;
   allowNewBookingRequests: boolean;
@@ -18,6 +19,7 @@ const DEFAULT_SETTINGS: Omit<AdminSettingsData, "updatedAt"> = {
   businessName: "Turboselfdrive",
   tagline: "DRIVE YOURSELF",
   contactPhone: "+91 82493 63248",
+  contactEmail: "turbodrivebalasore@gmail.com",
   pickupHubAddress:
     "Station Road, near Draupadi Hotel, near the Railway Colony, Balasore, Odisha 756001",
   defaultPickupLocation: "Balasore Station Road Hub",
@@ -37,10 +39,16 @@ export async function GET(request: NextRequest) {
       .findOne({ key: "global" }, { projection: { _id: 0 } });
 
     return NextResponse.json({
-      settings: doc || {
-        ...DEFAULT_SETTINGS,
-        updatedAt: new Date().toISOString(),
-      },
+      settings: doc
+        ? {
+            ...DEFAULT_SETTINGS,
+            ...doc,
+            contactEmail: doc.contactEmail || DEFAULT_SETTINGS.contactEmail,
+          }
+        : {
+            ...DEFAULT_SETTINGS,
+            updatedAt: new Date().toISOString(),
+          },
     });
   } catch (error) {
     console.error("Load admin settings error:", error);
@@ -72,6 +80,8 @@ export async function PUT(request: NextRequest) {
     tagline: String(body.tagline || "").trim() || DEFAULT_SETTINGS.tagline,
     contactPhone:
       String(body.contactPhone || "").trim() || DEFAULT_SETTINGS.contactPhone,
+    contactEmail:
+      String(body.contactEmail || "").trim() || DEFAULT_SETTINGS.contactEmail,
     pickupHubAddress:
       String(body.pickupHubAddress || "").trim() ||
       DEFAULT_SETTINGS.pickupHubAddress,

@@ -11,6 +11,9 @@ export default function AdminSettingsPage() {
   const [businessName, setBusinessName] = useState("Turboselfdrive");
   const [tagline, setTagline] = useState("DRIVE YOURSELF");
   const [contactPhone, setContactPhone] = useState("+91 82493 63248");
+  const [contactEmail, setContactEmail] = useState(
+    "turbodrivebalasore@gmail.com"
+  );
   const [pickupHubAddress, setPickupHubAddress] = useState(
     "Station Road, near Draupadi Hotel, near the Railway Colony, Balasore, Odisha 756001"
   );
@@ -42,6 +45,7 @@ export default function AdminSettingsPage() {
         setBusinessName(s.businessName || "Turboselfdrive");
         setTagline(s.tagline || "DRIVE YOURSELF");
         setContactPhone(s.contactPhone || "+91 82493 63248");
+        setContactEmail(s.contactEmail || "turbodrivebalasore@gmail.com");
         setPickupHubAddress(s.pickupHubAddress || "");
         setDefaultPickupLocation(s.defaultPickupLocation || "");
         setAllowNewBookingRequests(s.allowNewBookingRequests !== false);
@@ -68,6 +72,7 @@ export default function AdminSettingsPage() {
           businessName,
           tagline,
           contactPhone,
+          contactEmail,
           pickupHubAddress,
           defaultPickupLocation,
           allowNewBookingRequests,
@@ -186,6 +191,16 @@ export default function AdminSettingsPage() {
                 />
               </div>
               <div>
+                <label className={labelClass}>Support Email</label>
+                <input
+                  type="email"
+                  required
+                  value={contactEmail}
+                  onChange={(e) => setContactEmail(e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+              <div className="sm:col-span-2">
                 <label className={labelClass}>Default Pickup Location</label>
                 <input
                   required

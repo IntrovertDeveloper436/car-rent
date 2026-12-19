@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { BrandLogo } from "@/components/BrandLogo";
 import { InstagramIcon } from "@/components/InstagramIcon";
-import { TURBO_INSTAGRAM_URL } from "@/lib/brand-constants";
+import {
+  TURBO_CONTACT_EMAIL,
+  TURBO_INSTAGRAM_URL,
+} from "@/lib/brand-constants";
 
 export function Footer() {
   return (
@@ -20,8 +23,15 @@ export function Footer() {
               >
                 +91 82493 63248
               </a>{" "}
-              · Balasore, Odisha, India.
+              ·{" "}
+              <a
+                href={`mailto:${TURBO_CONTACT_EMAIL}`}
+                className="font-semibold text-white hover:text-[#39FF14]"
+              >
+                {TURBO_CONTACT_EMAIL}
+              </a>
             </p>
+            <p className="text-xs text-[#A0A0A0]">Balasore, Odisha, India.</p>
             <div className="pt-1">
               <a
                 href={TURBO_INSTAGRAM_URL}

@@ -1,4 +1,5 @@
 import { LegalPageShell } from "@/components/LegalPageShell";
+import { TURBO_CONTACT_EMAIL } from "@/lib/brand-constants";
 import {
   AGREEMENT_CLAUSES,
   AGREEMENT_PENALTY_STATEMENTS,
@@ -44,6 +45,15 @@ export default function RentalPolicyPage() {
             <li key={idx}>• {stmt}</li>
           ))}
         </ul>
+        <p className="mt-4 text-xs text-[#A0A0A0]">
+          Rental support email:{" "}
+          <a
+            href={`mailto:${TURBO_CONTACT_EMAIL}`}
+            className="font-semibold text-[#39FF14] hover:underline"
+          >
+            {TURBO_CONTACT_EMAIL}
+          </a>
+        </p>
       </section>
     </LegalPageShell>
   );
