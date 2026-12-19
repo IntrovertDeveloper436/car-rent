@@ -124,7 +124,8 @@ export async function PATCH(
       pickupDateTime,
       returnDateTime,
       additionalCharges,
-      discount
+      discount,
+      booking.requestedSchedule.durationType || booking.pricing?.durationType
     );
 
     const now = new Date();
@@ -137,6 +138,7 @@ export async function PATCH(
             pickupDateTime,
             returnDateTime,
             pickupLocation,
+            durationType: pricing.durationType,
           },
           pricing,
           adminDecision: {

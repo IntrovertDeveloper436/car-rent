@@ -14,6 +14,7 @@ function ProfileForm({ initialProfile }: { initialProfile: PublicUser | null }) 
   const licenseFileRef = useRef<HTMLInputElement | null>(null);
 
   const [name, setName] = useState(initialProfile?.name || "");
+  const [fatherName, setFatherName] = useState(initialProfile?.fatherName || "");
   const [phone, setPhone] = useState(initialProfile?.phone || "");
   const [street, setStreet] = useState(initialProfile?.address?.street || "");
   const [city, setCity] = useState(initialProfile?.address?.city || "");
@@ -113,6 +114,7 @@ function ProfileForm({ initialProfile }: { initialProfile: PublicUser | null }) 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
+          fatherName,
           phone,
           address: { street, city, state: stateName, pincode },
           aadhaar: {
@@ -193,6 +195,15 @@ function ProfileForm({ initialProfile }: { initialProfile: PublicUser | null }) 
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label className={labelClass}>Father / Guardian Name (S/o)</label>
+            <input
+              value={fatherName}
+              onChange={(e) => setFatherName(e.target.value)}
+              placeholder="S/o name as per agreement"
               className={inputClass}
             />
           </div>

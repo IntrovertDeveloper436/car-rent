@@ -8,6 +8,7 @@ import {
   serializeBooking,
   serializeCar,
 } from "@/lib/db-collections";
+import { calculateTieredLateReturnFee } from "@/lib/rental-fines";
 
 export async function GET(
   request: NextRequest,
@@ -37,16 +38,17 @@ export async function GET(
     const rentalRecords = await getRentalRecordsCollection();
     const record = await rentalRecords.findOne({ bookingId });
 
-    const expectedEnd = booking.approvedSchedule?.returnDateTime?.getTime() || 0;
-    const now = Date.now();
+    const expectedEnd = booking.approvedSchedule?.returnDateTime;
+    const now = new Date();
     const isOverdue = Boolean(
       booking.status === "ACTIVE" && expectedEnd && now > expectedEnd
     );
-    const overdueHours = isOverdue
-      ? Math.ceil((now - expectedEnd) / (1000 * 60 * 60))
-      : 0;
-    const suggestedLateCharge =
-      overdueHours * Number(car?.pricing?.lateReturnCharge || 0);
+    const lateBreakdown =
+      isOverdue && expectedEnd
+        ? calculateTieredLateReturnFee(expectedEnd, now)
+        : calculateTieredLateReturnFee(now, now);
+    const overdueHours = lateBreakdown.overdueHours;
+    const suggestedLateCharge = lateBreakdown.totalLateFee;
 
     return NextResponse.json({
       booking: serializeBooking(booking, car),
@@ -64,6 +66,7 @@ export async function GET(
         : null,
       isOverdue,
       overdueHours,
+      lateBreakdown,
       suggestedLateCharge,
     });
   } catch (error) {

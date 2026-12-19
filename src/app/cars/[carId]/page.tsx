@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { StatusBadge } from "@/components/StatusBadge";
+import { getDefault12HourPrice } from "@/lib/rental-fines";
 import type { PublicCar } from "@/types/models";
 
 interface BookedRange {
@@ -238,12 +239,26 @@ function CarDetailsContent({
 
                 <div className="mt-6 rounded-md border border-zinc-800 bg-[#050505] p-4">
                   <div className="flex items-baseline justify-between">
-                    <span className="text-xs text-[#A0A0A0]">Daily Rate</span>
+                    <span className="text-xs text-[#A0A0A0]">Daily Rate (24 Hrs)</span>
                     <span className="font-display text-2xl font-bold text-white">
                       ₹{car.pricing.pricePerDay.toLocaleString("en-IN")}
                       <span className="text-xs font-normal text-[#A0A0A0]">
                         {" "}
                         / day
+                      </span>
+                    </span>
+                  </div>
+                  <div className="mt-2 flex items-baseline justify-between border-t border-zinc-800/70 pt-2">
+                    <span className="text-xs text-[#A0A0A0]">12 Hours Package</span>
+                    <span className="font-display text-base font-bold text-[#39FF14]">
+                      ₹
+                      {(
+                        car.pricing.pricePer12Hours ||
+                        getDefault12HourPrice(car.pricing.pricePerDay)
+                      ).toLocaleString("en-IN")}
+                      <span className="text-[11px] font-normal text-[#A0A0A0]">
+                        {" "}
+                        / 12 hrs
                       </span>
                     </span>
                   </div>
@@ -255,15 +270,15 @@ function CarDetailsContent({
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span>Extra Hour Charge</span>
-                      <span>
-                        ₹{car.pricing.extraHourCharge.toLocaleString("en-IN")}/hr
+                      <span>Late Return (1st / 2nd / 3rd+ Hr)</span>
+                      <span className="text-amber-300">
+                        ₹400 / ₹300 / ₹200 per hr
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span>Late Return Charge</span>
-                      <span>
-                        ₹{car.pricing.lateReturnCharge.toLocaleString("en-IN")}/hr
+                      <span>Same-Day Cancellation</span>
+                      <span className="text-rose-300">
+                        Full rental amount payable
                       </span>
                     </div>
                   </div>

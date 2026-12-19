@@ -1,31 +1,53 @@
 import { ClientSession, ObjectId } from "mongodb";
 import { getBookingsCollection } from "@/lib/db-collections";
-import type { BookingPricing, CarDocument } from "@/types/models";
+import { getDefault12HourPrice } from "@/lib/rental-fines";
+import type {
+  BookingPricing,
+  CarDocument,
+  RentalDurationType,
+} from "@/types/models";
 
 /**
- * Computes rental days (minimum 1 day, rounded up per 24h window)
- * and backend-authoritative pricing from the car document.
+ * Computes pricing for either a 12-hour package (when durationType === "12_HOURS"
+ * and window is <= 12 hours + 5m grace) or daily (24h-rounded) rentals.
  */
 export function calculateBookingPricing(
   car: CarDocument,
   pickupDateTime: Date,
   returnDateTime: Date,
   additionalCharges = 0,
-  discount = 0
+  discount = 0,
+  requestedDurationType?: RentalDurationType
 ): BookingPricing {
   const diffMs = Math.max(0, returnDateTime.getTime() - pickupDateTime.getTime());
-  const rentalDays = Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+  const diffHours = diffMs / (1000 * 60 * 60);
   const pricePerDay = Number(car.pricing?.pricePerDay || 0);
+  const pricePer12Hours =
+    Number(car.pricing?.pricePer12Hours || 0) > 0
+      ? Number(car.pricing?.pricePer12Hours)
+      : getDefault12HourPrice(pricePerDay);
   const securityDeposit = Number(car.pricing?.securityDeposit || 0);
-  const baseAmount = rentalDays * pricePerDay;
+
+  const is12Hours =
+    requestedDurationType === "12_HOURS" && diffHours > 0 && diffHours <= 12.1;
+
+  const durationType: RentalDurationType = is12Hours ? "12_HOURS" : "DAILY";
+  const rentalDays = is12Hours
+    ? 1
+    : Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+  const rentalHours = is12Hours ? 12 : rentalDays * 24;
+  const baseAmount = is12Hours ? pricePer12Hours : rentalDays * pricePerDay;
   const totalAmount = Math.max(
     0,
     baseAmount + securityDeposit + additionalCharges - discount
   );
 
   return {
+    durationType,
     pricePerDay,
+    pricePer12Hours,
     rentalDays,
+    rentalHours,
     baseAmount,
     securityDeposit,
     additionalCharges,

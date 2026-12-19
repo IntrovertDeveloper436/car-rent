@@ -8,6 +8,7 @@ import { PaginationControls } from "@/components/PaginationControls";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useAuth } from "@/context/AuthContext";
 import type { PaginationMeta } from "@/lib/pagination";
+import { isSameDayInIST } from "@/lib/rental-fines";
 import type { PublicBooking } from "@/types/models";
 
 const INITIAL_PAGINATION: PaginationMeta = {
@@ -69,7 +70,16 @@ export default function CustomerBookingsPage() {
   }, [authFetch, user, tab, page, limit]);
 
   const handleCancel = async (booking: PublicBooking) => {
-    if (!window.confirm(`Cancel booking ${booking.bookingNumber}?`)) return;
+    const pickupDate = new Date(
+      booking.approvedSchedule?.pickupDateTime ||
+        booking.requestedSchedule.pickupDateTime
+    );
+    const sameDay = isSameDayInIST(pickupDate);
+    const confirmMsg = sameDay
+      ? `Cancel booking ${booking.bookingNumber}? Since this is a same-day cancellation, the full rental amount (₹${booking.pricing.baseAmount.toLocaleString("en-IN")}) must be paid per the hire agreement.`
+      : `Cancel booking ${booking.bookingNumber}?`;
+
+    if (!window.confirm(confirmMsg)) return;
     setCancellingId(booking._id);
     setError(null);
 
@@ -164,7 +174,9 @@ export default function CustomerBookingsPage() {
                     ).toLocaleString("en-IN")}
                   </p>
                   <p className="text-xs text-[#A0A0A0]">
-                    {b.pricing.rentalDays} day(s)
+                    {b.pricing.durationType === "12_HOURS"
+                      ? "12 Hours Package"
+                      : `${b.pricing.rentalDays} day(s)`}
                   </p>
                 </div>
               </div>
@@ -192,6 +204,16 @@ export default function CustomerBookingsPage() {
                 </div>
               </div>
 
+              {b.cancellation?.isSameDayCancellation && (
+                <p className="mt-3 text-xs text-amber-300">
+                  <strong>Same-Day Cancellation Charge:</strong> Full rental
+                  amount ₹
+                  {(b.cancellation.cancellationFee || b.pricing.baseAmount).toLocaleString(
+                    "en-IN"
+                  )}{" "}
+                  applicable per agreement.
+                </p>
+              )}
               {b.adminDecision?.remarks && (
                 <p className="mt-3 text-xs text-zinc-300">
                   <strong>Admin Remarks:</strong> {b.adminDecision.remarks}

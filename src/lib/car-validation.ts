@@ -1,3 +1,4 @@
+import { getDefault12HourPrice } from "@/lib/rental-fines";
 import type {
   CarAvailabilityStatus,
   CarCategory,
@@ -123,6 +124,10 @@ export function validateCreateCarInput(
         : [],
       pricing: {
         pricePerDay,
+        pricePer12Hours:
+          Number(pricing.pricePer12Hours) > 0
+            ? Number(pricing.pricePer12Hours)
+            : getDefault12HourPrice(pricePerDay),
         securityDeposit: Math.max(0, Number(pricing.securityDeposit) || 0),
         extraHourCharge: Math.max(0, Number(pricing.extraHourCharge) || 0),
         lateReturnCharge: Math.max(0, Number(pricing.lateReturnCharge) || 0),
@@ -210,6 +215,13 @@ export function validateUpdateCarInput(
     }
   }
 
+  const pricePer12Hours =
+    pricing.pricePer12Hours !== undefined
+      ? Number(pricing.pricePer12Hours) > 0
+        ? Number(pricing.pricePer12Hours)
+        : getDefault12HourPrice(pricePerDay)
+      : existing.pricing.pricePer12Hours || getDefault12HourPrice(pricePerDay);
+
   const securityDeposit =
     pricing.securityDeposit !== undefined
       ? Math.max(0, Number(pricing.securityDeposit) || 0)
@@ -267,6 +279,7 @@ export function validateUpdateCarInput(
         : existing.features,
       pricing: {
         pricePerDay,
+        pricePer12Hours,
         securityDeposit,
         extraHourCharge,
         lateReturnCharge,

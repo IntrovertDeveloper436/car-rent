@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ArrowLeft, Car, CheckCircle2, Circle, Loader2 } from "lucide-react";
 import { CustomerShell } from "@/components/CustomerShell";
 import { DocumentPreviewCard } from "@/components/DocumentPreviewCard";
+import { RentalAgreementCard } from "@/components/RentalAgreementCard";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useAuth } from "@/context/AuthContext";
 import type { PublicBooking } from "@/types/models";
@@ -197,8 +198,9 @@ function CustomerBookingDetailContent({
               <dl className="mt-4 space-y-1.5 border-t border-zinc-800 pt-4 text-xs">
                 <div className="flex justify-between">
                   <dt className="text-[#A0A0A0]">
-                    Base Rental ({booking.pricing.rentalDays} day(s) × ₹
-                    {booking.pricing.pricePerDay.toLocaleString("en-IN")})
+                    {booking.pricing.durationType === "12_HOURS"
+                      ? `Base Rental (12 Hours Package)`
+                      : `Base Rental (${booking.pricing.rentalDays} day(s) × ₹${booking.pricing.pricePerDay.toLocaleString("en-IN")})`}
                   </dt>
                   <dd className="font-medium">
                     ₹{booking.pricing.baseAmount.toLocaleString("en-IN")}
@@ -211,13 +213,113 @@ function CustomerBookingDetailContent({
                   </dd>
                 </div>
                 {booking.returnDetails && (
-                  <div className="flex justify-between">
-                    <dt className="text-[#A0A0A0]">Late / Damage Charges</dt>
-                    <dd className="font-medium text-amber-400">
+                  <>
+                    <div className="flex justify-between">
+                      <dt className="text-[#A0A0A0]">
+                        Late Delay Charges
+                        {booking.returnDetails.finesBreakdown?.overdueHours
+                          ? ` (${booking.returnDetails.finesBreakdown.overdueHours} hr)`
+                          : ""}
+                      </dt>
+                      <dd className="font-medium text-amber-400">
+                        ₹
+                        {booking.returnDetails.lateCharges.toLocaleString(
+                          "en-IN"
+                        )}
+                      </dd>
+                    </div>
+                    {booking.returnDetails.finesBreakdown ? (
+                      <>
+                        {booking.returnDetails.finesBreakdown.smokingFine > 0 && (
+                          <div className="flex justify-between text-rose-300">
+                            <dt>Smoking Inside Car Fine</dt>
+                            <dd>
+                              ₹
+                              {booking.returnDetails.finesBreakdown.smokingFine.toLocaleString(
+                                "en-IN"
+                              )}
+                            </dd>
+                          </div>
+                        )}
+                        {booking.returnDetails.finesBreakdown.drinkAndDriveFine >
+                          0 && (
+                          <div className="flex justify-between text-rose-300">
+                            <dt>Drink &amp; Drive Fine</dt>
+                            <dd>
+                              ₹
+                              {booking.returnDetails.finesBreakdown.drinkAndDriveFine.toLocaleString(
+                                "en-IN"
+                              )}
+                            </dd>
+                          </div>
+                        )}
+                        {booking.returnDetails.finesBreakdown.dirtyingFine >
+                          0 && (
+                          <div className="flex justify-between text-rose-300">
+                            <dt>Dirtying Inside Vehicle Fine</dt>
+                            <dd>
+                              ₹
+                              {booking.returnDetails.finesBreakdown.dirtyingFine.toLocaleString(
+                                "en-IN"
+                              )}
+                            </dd>
+                          </div>
+                        )}
+                        {booking.returnDetails.finesBreakdown.overspeedFine >
+                          0 && (
+                          <div className="flex justify-between text-rose-300">
+                            <dt>
+                              Overspeeding &gt; 80 km/h (
+                              {
+                                booking.returnDetails.finesBreakdown
+                                  .overspeedMinutes
+                              }{" "}
+                              min × ₹200)
+                            </dt>
+                            <dd>
+                              ₹
+                              {booking.returnDetails.finesBreakdown.overspeedFine.toLocaleString(
+                                "en-IN"
+                              )}
+                            </dd>
+                          </div>
+                        )}
+                        {booking.returnDetails.finesBreakdown
+                          .otherDamageCharges > 0 && (
+                          <div className="flex justify-between text-amber-300">
+                            <dt>Damage / Traffic Fine</dt>
+                            <dd>
+                              ₹
+                              {booking.returnDetails.finesBreakdown.otherDamageCharges.toLocaleString(
+                                "en-IN"
+                              )}
+                            </dd>
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      booking.returnDetails.damageCharges > 0 && (
+                        <div className="flex justify-between">
+                          <dt className="text-[#A0A0A0]">Damage / Fines</dt>
+                          <dd className="font-medium text-amber-400">
+                            ₹
+                            {booking.returnDetails.damageCharges.toLocaleString(
+                              "en-IN"
+                            )}
+                          </dd>
+                        </div>
+                      )
+                    )}
+                  </>
+                )}
+                {booking.cancellation?.isSameDayCancellation && (
+                  <div className="flex justify-between text-amber-300">
+                    <dt>Same-Day Cancellation Payable</dt>
+                    <dd className="font-semibold">
                       ₹
                       {(
-                        booking.returnDetails.lateCharges +
-                        booking.returnDetails.damageCharges
+                        booking.cancellation.cancellationFee ||
+                        booking.pricing.baseAmount
                       ).toLocaleString("en-IN")}
                     </dd>
                   </div>
@@ -255,6 +357,9 @@ function CustomerBookingDetailContent({
               </h2>
               <p>
                 <strong>Name:</strong> {booking.customerDetails.name}
+                {booking.customerDetails.fatherName
+                  ? ` (S/o ${booking.customerDetails.fatherName})`
+                  : ""}
               </p>
               <p className="mt-1">
                 <strong>Contact:</strong> {booking.customerDetails.email} ·{" "}
@@ -300,6 +405,28 @@ function CustomerBookingDetailContent({
                 </div>
               )}
             </section>
+
+            {booking.agreement && (
+              <RentalAgreementCard
+                readOnly
+                accepted={booking.agreement.accepted}
+                acceptedAt={booking.agreement.acceptedAt}
+                data={{
+                  date: booking.agreement.agreementDate,
+                  customerName: booking.agreement.signedName,
+                  fatherName: booking.agreement.fatherName,
+                  addressAsPerDl: booking.agreement.addressAsPerDl,
+                  dlNumber: booking.agreement.dlNumber,
+                  aadhaarNumber: booking.agreement.aadhaarNumber,
+                  contactNumber: booking.agreement.contactNumber,
+                  vehicleName: booking.agreement.vehicleName,
+                  fromDateTime: booking.agreement.fromDateTime,
+                  toDateTime: booking.agreement.toDateTime,
+                  registrationNumber: booking.agreement.registrationNumber,
+                  pickupLocation: booking.agreement.pickupLocation,
+                }}
+              />
+            )}
           </div>
 
           {/* Timeline */}

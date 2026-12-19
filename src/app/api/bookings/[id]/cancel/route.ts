@@ -7,6 +7,7 @@ import {
   serializeBooking,
 } from "@/lib/db-collections";
 import { notifyAdmins } from "@/lib/notification-utils";
+import { isSameDayInIST } from "@/lib/rental-fines";
 
 export async function PATCH(
   request: NextRequest,
@@ -56,6 +57,13 @@ export async function PATCH(
       );
     }
 
+    const scheduledPickup =
+      booking.approvedSchedule?.pickupDateTime ||
+      booking.requestedSchedule.pickupDateTime;
+    const now = new Date();
+    const sameDayCancellation = isSameDayInIST(scheduledPickup, now);
+    const cancellationFee = sameDayCancellation ? booking.pricing.baseAmount : 0;
+
     const updated = await bookings.findOneAndUpdate(
       { _id: bookingId, status: { $in: ["PENDING", "APPROVED"] } },
       {
@@ -64,9 +72,11 @@ export async function PATCH(
           cancellation: {
             cancelledBy: isAdmin && !isOwner ? "ADMIN" : "CUSTOMER",
             reason: body.reason?.trim() || "Cancelled by customer",
-            cancelledAt: new Date(),
+            isSameDayCancellation: sameDayCancellation,
+            cancellationFee,
+            cancelledAt: now,
           },
-          updatedAt: new Date(),
+          updatedAt: now,
         },
       },
       { returnDocument: "after" }
@@ -81,8 +91,14 @@ export async function PATCH(
 
     if (isOwner) {
       await notifyAdmins({
-        title: "Booking Cancelled",
-        message: `${booking.customerDetails.name} cancelled booking ${booking.bookingNumber}.`,
+        title: sameDayCancellation
+          ? "Same-Day Booking Cancelled"
+          : "Booking Cancelled",
+        message: `${booking.customerDetails.name} cancelled booking ${booking.bookingNumber}${
+          sameDayCancellation
+            ? ` on pickup day (full rental amount ₹${cancellationFee.toLocaleString("en-IN")} applicable per agreement).`
+            : "."
+        }`,
         type: "BOOKING",
         relatedBookingId: booking._id,
       });

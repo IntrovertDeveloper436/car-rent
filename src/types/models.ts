@@ -34,6 +34,7 @@ export interface UserDocument {
   firebaseUid: string;
   role: UserRole;
   name: string;
+  fatherName?: string;
   email: string;
   passwordHash?: string;
   phone: string;
@@ -52,6 +53,7 @@ export interface PublicUser {
   firebaseUid: string;
   role: UserRole;
   name: string;
+  fatherName?: string;
   email: string;
   phone: string;
   address: Address;
@@ -91,6 +93,7 @@ export interface CarSpecifications {
 
 export interface CarPricing {
   pricePerDay: number;
+  pricePer12Hours?: number;
   securityDeposit: number;
   extraHourCharge: number;
   lateReturnCharge: number;
@@ -142,8 +145,11 @@ export type BookingStatus =
   | "COMPLETED"
   | "CANCELLED";
 
+export type RentalDurationType = "12_HOURS" | "DAILY";
+
 export interface BookingCustomerDetails {
   name: string;
+  fatherName?: string;
   email: string;
   phone: string;
   address: Address;
@@ -155,21 +161,71 @@ export interface BookingCustomerDetails {
   drivingLicenseFileId?: string;
 }
 
+export interface BookingAgreement {
+  accepted: boolean;
+  acceptedAt: Date;
+  signedName: string;
+  fatherName: string;
+  addressAsPerDl: string;
+  dlNumber: string;
+  aadhaarNumber: string;
+  contactNumber: string;
+  vehicleName: string;
+  registrationNumber: string;
+  pickupLocation: string;
+  fromDateTime: string;
+  toDateTime: string;
+  agreementDate: string;
+}
+
+export interface PublicBookingAgreement {
+  accepted: boolean;
+  acceptedAt: string;
+  signedName: string;
+  fatherName: string;
+  addressAsPerDl: string;
+  dlNumber: string;
+  aadhaarNumber: string;
+  contactNumber: string;
+  vehicleName: string;
+  registrationNumber: string;
+  pickupLocation: string;
+  fromDateTime: string;
+  toDateTime: string;
+  agreementDate: string;
+}
+
+export interface BookingFinesBreakdown {
+  lateDelayCharges: number;
+  overdueHours: number;
+  smokingFine: number;
+  drinkAndDriveFine: number;
+  dirtyingFine: number;
+  overspeedMinutes: number;
+  overspeedFine: number;
+  otherDamageCharges: number;
+}
+
 export interface BookingSchedule {
   pickupDateTime: Date;
   returnDateTime: Date;
   pickupLocation: string;
+  durationType?: RentalDurationType;
 }
 
 export interface PublicBookingSchedule {
   pickupDateTime: string;
   returnDateTime: string;
   pickupLocation: string;
+  durationType?: RentalDurationType;
 }
 
 export interface BookingPricing {
+  durationType?: RentalDurationType;
   pricePerDay: number;
+  pricePer12Hours?: number;
   rentalDays: number;
+  rentalHours?: number;
   baseAmount: number;
   securityDeposit: number;
   additionalCharges: number;
@@ -184,6 +240,7 @@ export interface BookingDocument {
   carId: ObjectId;
   customerDetails: BookingCustomerDetails;
   additionalRequirements?: string;
+  agreement?: BookingAgreement;
   requestedSchedule: BookingSchedule;
   approvedSchedule?: BookingSchedule;
   pricing: BookingPricing;
@@ -207,11 +264,14 @@ export interface BookingDocument {
     remarks: string;
     lateCharges: number;
     damageCharges: number;
+    finesBreakdown?: BookingFinesBreakdown;
     finalAmount: number;
   };
   cancellation?: {
     cancelledBy: "CUSTOMER" | "ADMIN";
     reason: string;
+    isSameDayCancellation?: boolean;
+    cancellationFee?: number;
     cancelledAt: Date;
   };
   createdAt: Date;
@@ -238,6 +298,7 @@ export interface PublicBooking {
   >;
   customerDetails: BookingCustomerDetails;
   additionalRequirements?: string;
+  agreement?: PublicBookingAgreement;
   requestedSchedule: PublicBookingSchedule;
   approvedSchedule?: PublicBookingSchedule;
   pricing: BookingPricing;
@@ -261,11 +322,14 @@ export interface PublicBooking {
     remarks: string;
     lateCharges: number;
     damageCharges: number;
+    finesBreakdown?: BookingFinesBreakdown;
     finalAmount: number;
   };
   cancellation?: {
     cancelledBy: "CUSTOMER" | "ADMIN";
     reason: string;
+    isSameDayCancellation?: boolean;
+    cancellationFee?: number;
     cancelledAt: string;
   };
   createdAt: string;

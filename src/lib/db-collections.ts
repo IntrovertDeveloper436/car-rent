@@ -1,5 +1,6 @@
 import { Collection, ObjectId } from "mongodb";
 import { getDatabase } from "@/lib/mongodb";
+import { getDefault12HourPrice } from "@/lib/rental-fines";
 import type {
   BookingDocument,
   CarDocument,
@@ -124,6 +125,7 @@ export function serializeUser(doc: UserDocument): PublicUser {
     firebaseUid: doc.firebaseUid,
     role: doc.role,
     name: doc.name,
+    fatherName: doc.fatherName || "",
     email: doc.email,
     phone: doc.phone,
     address: doc.address,
@@ -154,7 +156,13 @@ export function serializeCar(doc: CarDocument): PublicCar {
     specifications: doc.specifications,
     description: doc.description,
     features: doc.features,
-    pricing: doc.pricing,
+    pricing: {
+      ...doc.pricing,
+      pricePer12Hours:
+        doc.pricing.pricePer12Hours && doc.pricing.pricePer12Hours > 0
+          ? doc.pricing.pricePer12Hours
+          : getDefault12HourPrice(doc.pricing.pricePerDay),
+    },
     images: doc.images,
     availabilityStatus: doc.availabilityStatus,
     isDeleted: doc.isDeleted,
@@ -190,10 +198,19 @@ export function serializeBooking(
       : {}),
     customerDetails: doc.customerDetails,
     additionalRequirements: doc.additionalRequirements,
+    ...(doc.agreement
+      ? {
+          agreement: {
+            ...doc.agreement,
+            acceptedAt: doc.agreement.acceptedAt.toISOString(),
+          },
+        }
+      : {}),
     requestedSchedule: {
       pickupDateTime: doc.requestedSchedule.pickupDateTime.toISOString(),
       returnDateTime: doc.requestedSchedule.returnDateTime.toISOString(),
       pickupLocation: doc.requestedSchedule.pickupLocation,
+      durationType: doc.requestedSchedule.durationType,
     },
     ...(doc.approvedSchedule
       ? {
@@ -201,6 +218,7 @@ export function serializeBooking(
             pickupDateTime: doc.approvedSchedule.pickupDateTime.toISOString(),
             returnDateTime: doc.approvedSchedule.returnDateTime.toISOString(),
             pickupLocation: doc.approvedSchedule.pickupLocation,
+            durationType: doc.approvedSchedule.durationType,
           },
         }
       : {}),
@@ -237,6 +255,9 @@ export function serializeBooking(
             remarks: doc.returnDetails.remarks,
             lateCharges: doc.returnDetails.lateCharges,
             damageCharges: doc.returnDetails.damageCharges,
+            ...(doc.returnDetails.finesBreakdown
+              ? { finesBreakdown: doc.returnDetails.finesBreakdown }
+              : {}),
             finalAmount: doc.returnDetails.finalAmount,
           },
         }
@@ -246,6 +267,15 @@ export function serializeBooking(
           cancellation: {
             cancelledBy: doc.cancellation.cancelledBy,
             reason: doc.cancellation.reason,
+            ...(doc.cancellation.isSameDayCancellation !== undefined
+              ? {
+                  isSameDayCancellation:
+                    doc.cancellation.isSameDayCancellation,
+                }
+              : {}),
+            ...(doc.cancellation.cancellationFee !== undefined
+              ? { cancellationFee: doc.cancellation.cancellationFee }
+              : {}),
             cancelledAt: doc.cancellation.cancelledAt.toISOString(),
           },
         }

@@ -13,6 +13,28 @@ import {
   serializeBooking,
 } from "@/lib/db-collections";
 import { notifyAdmins } from "@/lib/notification-utils";
+import type { RentalDurationType } from "@/types/models";
+
+function formatAgreementDateTime(date: Date): string {
+  return date.toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
+function formatAgreementDate(date: Date): string {
+  return date.toLocaleDateString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+}
 
 export async function POST(request: NextRequest) {
   const authResult = await requireActiveUser(request);
@@ -33,6 +55,17 @@ export async function POST(request: NextRequest) {
   }
 
   const useSavedDetails = Boolean(body.useSavedDetails);
+  const agreementAccepted = Boolean(body.agreementAccepted);
+  if (!agreementAccepted) {
+    return NextResponse.json(
+      {
+        error:
+          "You must read and agree to the Turbo Drive Yourself hire agreement & fine terms before submitting.",
+      },
+      { status: 400 }
+    );
+  }
+
   const savedUser = authResult.dbUser;
   const customer = (body.customerDetails || {}) as Record<string, unknown>;
   const address = (customer.address || {}) as Record<string, unknown>;
@@ -40,6 +73,11 @@ export async function POST(request: NextRequest) {
 
   const name = String(
     useSavedDetails ? savedUser.name : customer.name || savedUser.name || ""
+  ).trim();
+  const fatherName = String(
+    useSavedDetails
+      ? savedUser.fatherName || customer.fatherName || ""
+      : customer.fatherName || savedUser.fatherName || ""
   ).trim();
   const email = String(
     useSavedDetails ? savedUser.email : customer.email || savedUser.email || ""
@@ -111,13 +149,24 @@ export async function POST(request: NextRequest) {
       : address.pincode || savedUser.address?.pincode || ""
   ).trim();
 
+  const requestedDurationType: RentalDurationType =
+    String(schedule.durationType || "").toUpperCase() === "12_HOURS"
+      ? "12_HOURS"
+      : "DAILY";
+
   const pickupLocation = String(schedule.pickupLocation || "").trim();
   const pickupDateTime = new Date(String(schedule.pickupDateTime || ""));
-  const returnDateTime = new Date(String(schedule.returnDateTime || ""));
+  const returnDateTime =
+    requestedDurationType === "12_HOURS" && !Number.isNaN(pickupDateTime.getTime())
+      ? new Date(pickupDateTime.getTime() + 12 * 60 * 60 * 1000)
+      : new Date(String(schedule.returnDateTime || ""));
 
-  if (!name || !email || !phone) {
+  if (!name || !fatherName || !email || !phone) {
     return NextResponse.json(
-      { error: "Customer name, email, and phone number are required." },
+      {
+        error:
+          "Customer full name, S/o (Father's/Guardian's name), email, and phone number are required.",
+      },
       { status: 400 }
     );
   }
@@ -154,7 +203,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          "Complete address (street, city, state, PIN code) and pickup location are required.",
+          "Complete address (As Per DL: street, city, state, PIN code) and location are required.",
       },
       { status: 400 }
     );
@@ -209,9 +258,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const pricing = calculateBookingPricing(car, pickupDateTime, returnDateTime);
+    const pricing = calculateBookingPricing(
+      car,
+      pickupDateTime,
+      returnDateTime,
+      0,
+      0,
+      requestedDurationType
+    );
     const now = new Date();
     const bookingNumber = generateBookingNumber();
+    const addressAsPerDl = `${street}, ${city}, ${state} - ${pincode}`;
+    const vehicleName = `${car.brand} ${car.name} (${car.model}, ${car.year})`;
 
     const bookings = await getBookingsCollection();
     const insertResult = await bookings.insertOne({
@@ -220,6 +278,7 @@ export async function POST(request: NextRequest) {
       carId: car._id,
       customerDetails: {
         name,
+        fatherName,
         email,
         phone,
         address: { street, city, state, pincode },
@@ -231,10 +290,27 @@ export async function POST(request: NextRequest) {
         drivingLicenseFileId,
       },
       additionalRequirements: String(body.additionalRequirements || "").trim(),
+      agreement: {
+        accepted: true,
+        acceptedAt: now,
+        signedName: name,
+        fatherName,
+        addressAsPerDl,
+        dlNumber: drivingLicenseNumber,
+        aadhaarNumber: rawAadhaar,
+        contactNumber: phone,
+        vehicleName,
+        registrationNumber: car.registrationNumber,
+        pickupLocation,
+        fromDateTime: formatAgreementDateTime(pickupDateTime),
+        toDateTime: formatAgreementDateTime(returnDateTime),
+        agreementDate: formatAgreementDate(now),
+      },
       requestedSchedule: {
         pickupDateTime,
         returnDateTime,
         pickupLocation,
+        durationType: pricing.durationType,
       },
       pricing,
       status: "PENDING",
@@ -244,8 +320,8 @@ export async function POST(request: NextRequest) {
 
     // Persist verified customer contact & KYC details on user profile so
     // subsequent bookings can reuse them via "Proceed with Same Details".
+    const users = await getUsersCollection();
     if (!useSavedDetails) {
-      const users = await getUsersCollection();
       const aadhaarChanged =
         rawAadhaar !== (savedUser.aadhaar?.aadhaarNumber || "");
       const licenseChanged =
@@ -256,6 +332,7 @@ export async function POST(request: NextRequest) {
         {
           $set: {
             name,
+            fatherName,
             phone,
             address: { street, city, state, pincode },
             aadhaar: {
@@ -277,6 +354,11 @@ export async function POST(request: NextRequest) {
             updatedAt: now,
           },
         }
+      );
+    } else if (fatherName && fatherName !== (savedUser.fatherName || "")) {
+      await users.updateOne(
+        { _id: savedUser._id },
+        { $set: { fatherName, updatedAt: now } }
       );
     }
 

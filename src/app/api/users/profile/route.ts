@@ -4,6 +4,7 @@ import { getUsersCollection, serializeUser } from "@/lib/db-collections";
 
 interface ProfilePayload {
   name?: string;
+  fatherName?: string;
   phone?: string;
   address?: {
     street?: string;
@@ -45,6 +46,11 @@ async function handleProfileUpdate(request: NextRequest) {
     typeof body.name === "string" && body.name.trim()
       ? body.name.trim()
       : current.name;
+
+  const nextFatherName =
+    typeof body.fatherName === "string"
+      ? body.fatherName.trim()
+      : current.fatherName || "";
 
   const nextPhone =
     typeof body.phone === "string" ? body.phone.trim() : current.phone;
@@ -136,6 +142,7 @@ async function handleProfileUpdate(request: NextRequest) {
       {
         $set: {
           name: nextName,
+          fatherName: nextFatherName,
           phone: nextPhone,
           address: nextAddress,
           drivingLicense: nextDrivingLicense,

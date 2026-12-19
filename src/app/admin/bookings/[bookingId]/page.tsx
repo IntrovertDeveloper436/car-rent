@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowLeft, CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { AdminShell } from "@/components/AdminShell";
 import { DocumentPreviewCard } from "@/components/DocumentPreviewCard";
+import { RentalAgreementCard } from "@/components/RentalAgreementCard";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useAuth } from "@/context/AuthContext";
 import { toDateTimeLocalValue } from "@/lib/date-utils";
@@ -83,8 +84,8 @@ function AdminBookingDetailContent({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          pickupDateTime,
-          returnDateTime,
+          pickupDateTime: new Date(pickupDateTime).toISOString(),
+          returnDateTime: new Date(returnDateTime).toISOString(),
           pickupLocation,
           additionalCharges: Number(additionalCharges) || 0,
           discount: Number(discount) || 0,
@@ -198,10 +199,13 @@ function AdminBookingDetailContent({
                 <dl className="space-y-2.5">
                   <div>
                     <dt className="text-[11px] uppercase tracking-wider text-[#A0A0A0]">
-                      Full Name
+                      Full Name &amp; S/o
                     </dt>
                     <dd className="font-semibold text-white">
                       {booking.customerDetails.name}
+                      {booking.customerDetails.fatherName
+                        ? ` · S/o ${booking.customerDetails.fatherName}`
+                        : ""}
                     </dd>
                   </div>
                   <div>
@@ -286,6 +290,14 @@ function AdminBookingDetailContent({
                     {new Date(
                       booking.requestedSchedule.returnDateTime
                     ).toLocaleString()}
+                  </p>
+                  <p className="mt-1.5">
+                    <strong className="text-white">Requested Plan:</strong>{" "}
+                    <span className="text-[#39FF14]">
+                      {booking.pricing.durationType === "12_HOURS"
+                        ? "12 Hours Package"
+                        : `${booking.pricing.rentalDays} Day(s) Daily Rental`}
+                    </span>
                   </p>
                   <p className="mt-1.5">
                     <strong className="text-white">Pickup Location:</strong>{" "}
@@ -464,6 +476,27 @@ function AdminBookingDetailContent({
               )}
             </div>
           </div>
+          {booking.agreement && (
+            <RentalAgreementCard
+              readOnly
+              accepted={booking.agreement.accepted}
+              acceptedAt={booking.agreement.acceptedAt}
+              data={{
+                date: booking.agreement.agreementDate,
+                customerName: booking.agreement.signedName,
+                fatherName: booking.agreement.fatherName,
+                addressAsPerDl: booking.agreement.addressAsPerDl,
+                dlNumber: booking.agreement.dlNumber,
+                aadhaarNumber: booking.agreement.aadhaarNumber,
+                contactNumber: booking.agreement.contactNumber,
+                vehicleName: booking.agreement.vehicleName,
+                fromDateTime: booking.agreement.fromDateTime,
+                toDateTime: booking.agreement.toDateTime,
+                registrationNumber: booking.agreement.registrationNumber,
+                pickupLocation: booking.agreement.pickupLocation,
+              }}
+            />
+          )}
         </div>
       )}
     </AdminShell>

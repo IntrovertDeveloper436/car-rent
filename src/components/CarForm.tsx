@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { ImagePlus, Link2, Loader2, Star, Trash2 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { getDefault12HourPrice } from "@/lib/rental-fines";
 import { uploadImageToImageKit } from "@/lib/upload-client";
 import type {
   CarAvailabilityStatus,
@@ -69,6 +70,12 @@ export function CarForm({ initialCar }: { initialCar?: PublicCar }) {
 
   const [pricePerDay, setPricePerDay] = useState(
     String(initialCar?.pricing.pricePerDay || 2500)
+  );
+  const [pricePer12Hours, setPricePer12Hours] = useState(
+    String(
+      initialCar?.pricing.pricePer12Hours ||
+        getDefault12HourPrice(initialCar?.pricing.pricePerDay || 2500)
+    )
   );
   const [securityDeposit, setSecurityDeposit] = useState(
     String(initialCar?.pricing.securityDeposit || 5000)
@@ -182,6 +189,7 @@ export function CarForm({ initialCar }: { initialCar?: PublicCar }) {
         },
         pricing: {
           pricePerDay: Number(pricePerDay),
+          pricePer12Hours: Number(pricePer12Hours) || getDefault12HourPrice(Number(pricePerDay)),
           securityDeposit: Number(securityDeposit),
           extraHourCharge: Number(extraHourCharge),
           lateReturnCharge: Number(lateReturnCharge),
@@ -427,15 +435,25 @@ export function CarForm({ initialCar }: { initialCar?: PublicCar }) {
         <h2 className="mb-4 font-display text-sm font-bold uppercase tracking-wider text-white">
           Rental Pricing (₹)
         </h2>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <div>
-            <label className={labelClass}>Price Per Day *</label>
+            <label className={labelClass}>Price Per Day (24 Hrs) *</label>
             <input
               type="number"
               min={1}
               required
               value={pricePerDay}
               onChange={(e) => setPricePerDay(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label className={labelClass}>Price Per 12 Hours</label>
+            <input
+              type="number"
+              min={1}
+              value={pricePer12Hours}
+              onChange={(e) => setPricePer12Hours(e.target.value)}
               className={inputClass}
             />
           </div>

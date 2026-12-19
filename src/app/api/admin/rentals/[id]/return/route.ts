@@ -8,6 +8,11 @@ import {
   serializeBooking,
 } from "@/lib/db-collections";
 import { createNotification } from "@/lib/notification-utils";
+import {
+  RENTAL_FINE_RATES,
+  calculateTieredLateReturnFee,
+} from "@/lib/rental-fines";
+import type { BookingFinesBreakdown } from "@/types/models";
 
 export async function PATCH(
   request: NextRequest,
@@ -30,6 +35,11 @@ export async function PATCH(
     remarks?: string;
     lateCharges?: number;
     damageCharges?: number;
+    smokingViolation?: boolean;
+    drinkAndDriveViolation?: boolean;
+    dirtyInteriorViolation?: boolean;
+    overspeedMinutes?: number;
+    otherDamageCharges?: number;
   } = {};
   try {
     body = await request.json();
@@ -67,20 +77,66 @@ export async function PATCH(
       existing.approvedSchedule?.returnDateTime ||
       existing.requestedSchedule.returnDateTime;
 
-    const overdueHours =
-      actualReturnDateTime > expectedReturn
-        ? Math.ceil(
-            (actualReturnDateTime.getTime() - expectedReturn.getTime()) /
-              (1000 * 60 * 60)
-          )
-        : 0;
+    const lateCalc = calculateTieredLateReturnFee(
+      expectedReturn,
+      actualReturnDateTime
+    );
 
-    const lateCharges =
+    const lateDelayCharges =
       body.lateCharges !== undefined
         ? Math.max(0, Number(body.lateCharges) || 0)
-        : overdueHours * Number(car?.pricing?.lateReturnCharge || 0);
-    const damageCharges = Math.max(0, Number(body.damageCharges) || 0);
-    const additionalCharges = lateCharges + damageCharges;
+        : lateCalc.totalLateFee;
+
+    const smokingFine = body.smokingViolation
+      ? RENTAL_FINE_RATES.smokingInsideCar
+      : 0;
+    const drinkAndDriveFine = body.drinkAndDriveViolation
+      ? RENTAL_FINE_RATES.drinkAndDrive
+      : 0;
+    const dirtyingFine = body.dirtyInteriorViolation
+      ? RENTAL_FINE_RATES.dirtyingInterior
+      : 0;
+    const overspeedMinutes = Math.max(
+      0,
+      Math.floor(Number(body.overspeedMinutes) || 0)
+    );
+    const overspeedFine =
+      overspeedMinutes * RENTAL_FINE_RATES.overspeedPerMinute;
+    const otherDamageCharges = Math.max(
+      0,
+      Number(body.otherDamageCharges) || 0
+    );
+
+    const itemizedFinesTotal =
+      smokingFine +
+      drinkAndDriveFine +
+      dirtyingFine +
+      overspeedFine +
+      otherDamageCharges;
+
+    const hasViolationFields =
+      body.smokingViolation !== undefined ||
+      body.drinkAndDriveViolation !== undefined ||
+      body.dirtyInteriorViolation !== undefined ||
+      body.overspeedMinutes !== undefined ||
+      body.otherDamageCharges !== undefined;
+
+    const damageCharges = hasViolationFields
+      ? itemizedFinesTotal
+      : Math.max(0, Number(body.damageCharges) || 0);
+
+    const finesBreakdown: BookingFinesBreakdown = {
+      lateDelayCharges,
+      overdueHours: lateCalc.overdueHours,
+      smokingFine,
+      drinkAndDriveFine,
+      dirtyingFine,
+      overspeedMinutes,
+      overspeedFine,
+      otherDamageCharges: hasViolationFields ? otherDamageCharges : damageCharges,
+    };
+
+    const additionalCharges = lateDelayCharges + damageCharges;
     const finalAmount = existing.pricing.totalAmount + additionalCharges;
 
     const now = new Date();
@@ -95,8 +151,9 @@ export async function PATCH(
             vehicleCondition:
               body.vehicleCondition?.trim() || "Returned in good condition",
             remarks: body.remarks?.trim() || "",
-            lateCharges,
+            lateCharges: lateDelayCharges,
             damageCharges,
+            finesBreakdown,
             finalAmount,
           },
           updatedAt: now,
